@@ -1,0 +1,17 @@
+dist/
+tmp/
+.DS_Store
+docs/screenshots/
+
+# Local tool settings
+.claude/
+.mcp.json
+CLAUDE.md
+CLAUDE.md.bak-*
+
+# Never publish secrets by accident
+.env
+.env.*
+*.pem
+*.key
+*.p12
