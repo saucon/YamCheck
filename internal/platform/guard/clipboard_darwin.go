@@ -123,10 +123,10 @@ func (c *Clipboard) Write(text string) {
 	// Timers stand still while the Mac sleeps, so the deadline is checked against the
 	// wall clock every second.
 	deadline := c.now().Add(c.ttl).Round(0)
-	c.timer = time.AfterFunc(min(c.ttl, time.Second), func() { c.expireAt(deadline, text) })
+	c.timer = time.AfterFunc(min(c.ttl, time.Second), func() { c.expireAt(deadline) })
 }
 
-func (c *Clipboard) expireAt(deadline time.Time, text string) {
+func (c *Clipboard) expireAt(deadline time.Time) {
 	if left := deadline.Sub(c.now().Round(0)); left > 0 {
 		c.mu.Lock()
 		defer c.mu.Unlock()
