@@ -221,7 +221,9 @@ func (u *UI) footer(gtx layout.Context) layout.Dimensions {
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(closeWindow)})
 		}
 		items := []layout.FlexChild{
-			layout.Rigid(u.label(u.version+"    ", colMuted)),
+			layout.Rigid(u.label(u.version+"   ", colMuted)),
+			layout.Rigid(u.button(&u.checkUpdate, "Check for updates", false)),
+			layout.Rigid(layout.Spacer{Width: 10}.Layout),
 			layout.Rigid(u.label(state, stateColor)),
 		}
 		if u.hideValues.Value {

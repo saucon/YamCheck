@@ -45,6 +45,7 @@ type Guard struct {
 	delegate   objc.ID // windows reference their delegate weakly
 
 	enableSecure, disableSecure func() int32
+	openPage                    func() bool
 }
 
 // New returns a guard that also cleans the given clipboard when the app closes.
@@ -55,6 +56,7 @@ func New(clip *Clipboard) *Guard {
 		onChange:      func() {},
 		enableSecure:  enableSecureEventInput,
 		disableSecure: disableSecureEventInput,
+		openPage:      openReleasePage,
 	}
 }
 
@@ -66,6 +68,10 @@ func (g *Guard) NetworkBlocked() bool { return NetworkBlocked() }
 
 // AppVersion returns the version of the running app, or "" outside an app bundle.
 func (g *Guard) AppVersion() string { return bundleVersion() }
+
+// OpenReleasePage shows the available versions in the browser. The app itself makes no
+// connection. It returns at once, because macOS can take a while to start a browser.
+func (g *Guard) OpenReleasePage() { go g.openPage() }
 
 // Attach protects the window that shows view. It must run on the main thread.
 func (g *Guard) Attach(view uintptr, hooks Hooks) error {

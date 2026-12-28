@@ -274,3 +274,20 @@ func TestNoVersionOutsideAppBundle(t *testing.T) {
 		t.Fatalf("got %q for a bare binary", v)
 	}
 }
+
+func TestOpenReleasePageDoesNotBlock(t *testing.T) {
+	g := New(privateClipboard(t, time.Hour))
+	opened, finish := make(chan struct{}), make(chan struct{})
+	g.openPage = func() bool {
+		close(opened)
+		<-finish // a browser that starts slowly
+		return true
+	}
+	g.OpenReleasePage()
+	select {
+	case <-opened:
+	case <-time.After(3 * time.Second):
+		t.Fatal("page not opened")
+	}
+	close(finish)
+}

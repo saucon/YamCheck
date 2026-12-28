@@ -12,6 +12,9 @@ The app is not notarized by Apple, so macOS blocks the first start. Allow it in 
 Settings, Privacy & Security, **Open Anyway**. Compare the SHA-256 checksum in the release
 notes first (`shasum -a 256 <file>`), or build the app yourself.
 
+**Updates:** the bottom bar shows the version. **Check for updates** opens the releases page in
+your browser, because the app itself has no network access. It never updates on its own.
+
 ## Build and run
 
 Needs Go 1.26 and the Xcode command line tools.

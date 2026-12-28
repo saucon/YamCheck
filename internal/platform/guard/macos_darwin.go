@@ -90,6 +90,19 @@ func bundleVersion() (version string) {
 	return version
 }
 
+// releasePage is fixed, so no content of the app can become part of a web address.
+const releasePage = "https://github.com/saucon/YamCheck/releases/latest"
+
+// openReleasePage asks macOS to show the page in the default browser.
+func openReleasePage() (ok bool) {
+	withPool(func() {
+		url := objc.ID(objc.GetClass("NSURL")).Send(sel("URLWithString:"), nsString(releasePage))
+		workspace := objc.ID(objc.GetClass("NSWorkspace")).Send(sel("sharedWorkspace"))
+		ok = objc.Send[bool](workspace, sel("openURL:"), url)
+	})
+	return ok
+}
+
 // NetworkBlocked asks the kernel sandbox whether this process may open connections.
 func NetworkBlocked() bool {
 	return sandboxCheck(int32(os.Getpid()), "network-outbound", 0) != 0 // #nosec G115 -- pids fit in int32

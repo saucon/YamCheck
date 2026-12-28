@@ -34,8 +34,10 @@ type fakeProtection struct {
 	blocked int
 	offline bool
 	version string
+	opened  *int
 }
 
+func (p fakeProtection) OpenReleasePage()   { *p.opened++ }
 func (p fakeProtection) AppVersion() string { return p.version }
 
 func (p fakeProtection) Blocked() int         { return p.blocked }
@@ -740,5 +742,15 @@ func TestShowsVersion(t *testing.T) {
 	w.frame()
 	if !w.shows("YamCheck 9.8.7") {
 		t.Fatal("version not shown")
+	}
+}
+
+func TestCheckForUpdatesOpensBrowser(t *testing.T) {
+	w := open(t, "a: s3cret")
+	opened := 0
+	w.ui.protection = fakeProtection{opened: &opened}
+	w.click("Check for updates", 0)
+	if opened != 1 || !w.shows("Compare with the latest version") {
+		t.Fatalf("opened %d times", opened)
 	}
 }

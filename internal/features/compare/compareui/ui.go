@@ -43,6 +43,7 @@ type Clipboard interface {
 // Protection reports the state of the running app and the operating system safeguards.
 type Protection interface {
 	AppVersion() string
+	OpenReleasePage()
 	Blocked() int
 	NetworkBlocked() bool
 }
@@ -134,6 +135,7 @@ type UI struct {
 	sidebarList widget.List
 	showList    widget.Bool
 	foldAll     widget.Clickable
+	checkUpdate widget.Clickable
 
 	modeButtons                [modeCount]widget.Clickable
 	smaller, larger            widget.Clickable
@@ -288,6 +290,10 @@ func (u *UI) update(gtx layout.Context) {
 		u.scrollTo(c)
 	}
 	u.showList.Update(gtx)
+	if u.checkUpdate.Clicked(gtx) {
+		u.protection.OpenReleasePage()
+		u.status = "Compare with the latest version in your browser. This is " + u.version + "."
+	}
 	if u.foldAll.Clicked(gtx) {
 		u.toggleFoldAll()
 	}
