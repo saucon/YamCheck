@@ -78,6 +78,18 @@ func defaults() objc.ID {
 	return objc.ID(objc.GetClass("NSUserDefaults")).Send(sel("standardUserDefaults"))
 }
 
+// bundleVersion returns the version in the Info.plist of the running app, or "" when it
+// runs outside an app bundle.
+func bundleVersion() (version string) {
+	withPool(func() {
+		bundle := objc.ID(objc.GetClass("NSBundle")).Send(sel("mainBundle"))
+		if v := bundle.Send(sel("objectForInfoDictionaryKey:"), nsString("CFBundleShortVersionString")); v != 0 {
+			version = objc.Send[string](v, sel("UTF8String"))
+		}
+	})
+	return version
+}
+
 // NetworkBlocked asks the kernel sandbox whether this process may open connections.
 func NetworkBlocked() bool {
 	return sandboxCheck(int32(os.Getpid()), "network-outbound", 0) != 0 // #nosec G115 -- pids fit in int32

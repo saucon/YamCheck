@@ -33,7 +33,10 @@ func (c *fakeClipboard) Clear()            { c.text = "" }
 type fakeProtection struct {
 	blocked int
 	offline bool
+	version string
 }
+
+func (p fakeProtection) AppVersion() string { return p.version }
 
 func (p fakeProtection) Blocked() int         { return p.blocked }
 func (p fakeProtection) NetworkBlocked() bool { return p.offline }
@@ -724,5 +727,18 @@ func TestBinaryClipboardIsRefused(t *testing.T) {
 	w.click("Paste", 0)
 	if w.clip.text == "" || w.ui.comparisons[0].files[0].text.Text() != "a: 1" {
 		t.Fatal("nothing may be cut off silently")
+	}
+}
+
+func TestShowsVersion(t *testing.T) {
+	w := open(t)
+	if !w.shows("development build") {
+		t.Fatal("a binary without a version must say so")
+	}
+	w.ui = NewUI(w.clip, fakeProtection{offline: true, version: "9.8.7"})
+	w.ui.SetFocused(true)
+	w.frame()
+	if !w.shows("YamCheck 9.8.7") {
+		t.Fatal("version not shown")
 	}
 }

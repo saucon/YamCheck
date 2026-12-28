@@ -220,7 +220,10 @@ func (u *UI) footer(gtx layout.Context) layout.Dimensions {
 			status, statusColor = "Your texts are not saved anywhere. Close again within 5 seconds to discard them.", colBad
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(closeWindow)})
 		}
-		items := []layout.FlexChild{layout.Rigid(u.label(state, stateColor))}
+		items := []layout.FlexChild{
+			layout.Rigid(u.label(u.version+"    ", colMuted)),
+			layout.Rigid(u.label(state, stateColor)),
+		}
 		if u.hideValues.Value {
 			items = append(items, layout.Rigid(u.label("    Values hidden, Cmd+L shows them.", colMuted)))
 		}

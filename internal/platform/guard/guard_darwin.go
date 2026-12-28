@@ -64,6 +64,9 @@ func (g *Guard) Blocked() int { return int(g.blocked.Load()) }
 // NetworkBlocked reports whether the sandbox denies this process network access.
 func (g *Guard) NetworkBlocked() bool { return NetworkBlocked() }
 
+// AppVersion returns the version of the running app, or "" outside an app bundle.
+func (g *Guard) AppVersion() string { return bundleVersion() }
+
 // Attach protects the window that shows view. It must run on the main thread.
 func (g *Guard) Attach(view uintptr, hooks Hooks) error {
 	win := objc.ID(0)

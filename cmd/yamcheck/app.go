@@ -29,7 +29,7 @@ func NewApp(log *slog.Logger, g *guard.Guard, clip *guard.Clipboard, ui *compare
 // Run shows the window until it is closed. It must be called on the main goroutine
 // and ends the process itself, because AppKit never gives the main thread back.
 func (a *App) Run(ctx context.Context) error {
-	a.log.Info("app started", "network_blocked", a.guard.NetworkBlocked())
+	a.log.Info("app started", "version", a.guard.AppVersion(), "network_blocked", a.guard.NetworkBlocked())
 	go func() {
 		<-ctx.Done()
 		a.exit(nil)

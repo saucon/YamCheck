@@ -268,3 +268,9 @@ func TestOnlyLatinInputMethods(t *testing.T) {
 		}
 	})
 }
+
+func TestNoVersionOutsideAppBundle(t *testing.T) {
+	if v := New(privateClipboard(t, time.Hour)).AppVersion(); v != "" {
+		t.Fatalf("got %q for a bare binary", v)
+	}
+}

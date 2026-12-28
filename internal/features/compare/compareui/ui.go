@@ -40,8 +40,9 @@ type Clipboard interface {
 	Clear()
 }
 
-// Protection reports the state of the operating system safeguards.
+// Protection reports the state of the running app and the operating system safeguards.
 type Protection interface {
+	AppVersion() string
 	Blocked() int
 	NetworkBlocked() bool
 }
@@ -103,6 +104,7 @@ type UI struct {
 	clip       Clipboard
 	protection Protection
 	offline    bool
+	version    string
 	now        func() time.Time
 
 	base64      base64Tool
@@ -148,6 +150,10 @@ func NewUI(clip Clipboard, protection Protection) *UI {
 	u := &UI{
 		theme: newTheme(), clip: clip, protection: protection,
 		offline: protection.NetworkBlocked(), now: time.Now, codeSize: defaultCodeSize,
+	}
+	u.version = "YamCheck, development build"
+	if v := protection.AppVersion(); v != "" {
+		u.version = "YamCheck " + v
 	}
 	// Protection is opt-out: every start begins with both on.
 	u.autoHide.Value, u.hideValues.Value = true, true
