@@ -3,6 +3,15 @@
 Offline macOS app to edit, sort and compare YAML secrets, for example two versions of a
 Google Secret Manager secret. Written in Go. Texts exist only in memory.
 
+## Download
+
+Get the disk image from [Releases](https://github.com/saucon/YamCheck/releases). It needs a Mac
+with Apple silicon and macOS 12 or later. Open it and drag YamCheck to Applications.
+
+The app is not notarized by Apple, so macOS blocks the first start. Allow it in System
+Settings, Privacy & Security, **Open Anyway**. Compare the SHA-256 checksum in the release
+notes first (`shasum -a 256 <file>`), or build the app yourself.
+
 ## Build and run
 
 Needs Go 1.26 and the Xcode command line tools.
