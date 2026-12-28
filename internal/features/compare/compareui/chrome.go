@@ -60,6 +60,18 @@ func newTheme() *material.Theme {
 
 // Layout processes input and draws the window.
 func (u *UI) Layout(gtx layout.Context) layout.Dimensions {
+	var dims layout.Dimensions
+	if survives(func() { dims = u.draw(gtx) }) {
+		return dims
+	}
+	u.stale = true
+	u.resetLists() // an interrupted list cannot be drawn again
+	gtx.Ops.Reset()
+	paint.Fill(gtx.Ops, colBackground)
+	return layout.Center.Layout(gtx, u.label("This view failed. Your texts are still in memory: Cmd+1 to Cmd+6 open another view.", colBad))
+}
+
+func (u *UI) draw(gtx layout.Context) layout.Dimensions {
 	u.update(gtx)
 	paint.Fill(gtx.Ops, colBackground)
 	if !u.focused && u.autoHide.Value {

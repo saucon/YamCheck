@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,6 +25,11 @@ func Flatten(text string) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, d := range docs {
+		if tooDeep(d, maxNesting) {
+			return nil, errNesting
+		}
+	}
 	var f flattener
 	for i, d := range docs {
 		prefix := ""
@@ -35,6 +41,19 @@ func Flatten(text string) ([]Entry, error) {
 		}
 	}
 	return f.entries, nil
+}
+
+// maxNesting is far beyond real configuration. Paths repeat all outer keys, so deeply
+// nested text would otherwise use memory out of proportion to its size.
+const maxNesting = 100
+
+var errNesting = fmt.Errorf("nested more than %d levels deep", maxNesting)
+
+func tooDeep(n *yaml.Node, levels int) bool {
+	if levels < 0 {
+		return true
+	}
+	return slices.ContainsFunc(n.Content, func(c *yaml.Node) bool { return tooDeep(c, levels-1) })
 }
 
 func parse(text string) ([]*yaml.Node, error) {

@@ -15,7 +15,7 @@ func run() error {
 		return fmt.Errorf("harden process: %w", err)
 	}
 	guard.EnableKeyRepeat()
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stop()
 	return InitializeApp().Run(ctx)
 }

@@ -29,8 +29,12 @@ const (
 	hunkContext = 3
 )
 
-// Clipboard gives access to the system clipboard.
+// Clipboard gives access to the system clipboard. What Write puts there can be pasted
+// once: Taken and Expired count the copies that were read by another program and those
+// that nobody read in time.
 type Clipboard interface {
+	Taken() int
+	Expired() int
 	Read() string
 	Write(text string)
 	Clear()
@@ -68,7 +72,7 @@ type file struct {
 	lineStart []int // rune offset of every line, plus the end of the text
 	entries   []comparedomain.Entry
 	problem   string
-	keyLines  []bool                  // lines on which an object key starts
+	keyEnds   []int                   // per line, what may be shown while hidden
 	tokens    [][]comparedomain.Token // per line, for coloring
 	comments  []int                   // rune offset of the comment per line, nil if none
 	marks     []lineMark              // per line, relative to the base
@@ -109,6 +113,8 @@ type UI struct {
 	focused     bool
 	stale       bool
 	status      string
+	taken       int // clipboard events already reported
+	expired     int
 	removing    any // version or comparison whose removal waits for confirmation
 	current     int // list index of the change last jumped to, -1 if none
 	onlyChanges widget.Bool
@@ -141,14 +147,18 @@ func NewUI(clip Clipboard, protection Protection) *UI {
 	}
 	// Protection is opt-out: every start begins with both on.
 	u.autoHide.Value, u.hideValues.Value = true, true
-	for i := range u.lists {
-		u.lists[i].Axis = layout.Vertical
-	}
+	u.resetLists()
 	u.base64.init()
-	u.sidebarList.Axis = layout.Vertical
 	u.showList.Value = true
 	u.addComparison()
 	return u
+}
+
+func (u *UI) resetLists() {
+	for i := range u.lists {
+		u.lists[i] = widget.List{List: layout.List{Axis: layout.Vertical}}
+	}
+	u.sidebarList = widget.List{List: layout.List{Axis: layout.Vertical}}
 }
 
 // SetFocused tells the UI whether its window has keyboard focus.
@@ -182,6 +192,10 @@ func (u *UI) replaceText(f *file, text string) {
 // exact bytes matter.
 func (u *UI) takeClipboard(room int, exact bool) (string, bool) {
 	text := u.clip.Read()
+	if strings.ContainsRune(text, 0) {
+		u.status = "Not pasted: the clipboard holds binary data."
+		return "", false
+	}
 	if !exact {
 		text = strings.ReplaceAll(text, "\r\n", "\n")
 	}
@@ -203,7 +217,19 @@ func (u *UI) takeClipboard(room int, exact bool) (string, bool) {
 
 func (u *UI) copyText(text string) {
 	u.clip.Write(text)
-	u.status = "Copied. Clipboard clears itself in 30 seconds."
+	u.status = "Copied for one paste within 30 seconds."
+}
+
+// updateClipboard reports what became of a copy.
+func (u *UI) updateClipboard() {
+	if n := u.clip.Taken(); n != u.taken {
+		u.taken = n
+		u.status = "Pasted once, clipboard cleared. If your paste was empty, another program read it: change that secret."
+	}
+	if n := u.clip.Expired(); n != u.expired {
+		u.expired = n
+		u.status = "Not pasted within 30 seconds, clipboard cleared. Copy again."
+	}
 }
 
 // explain drops details from a message while values are hidden: parser messages can
@@ -238,6 +264,7 @@ func (u *UI) sortFiles(files ...*file) {
 
 // update handles all input that arrived since the last frame.
 func (u *UI) update(gtx layout.Context) {
+	u.updateClipboard()
 	u.updateShortcuts(gtx)
 	for m := range u.modeButtons {
 		if u.modeButtons[m].Clicked(gtx) {
@@ -322,7 +349,7 @@ func (u *UI) display(f *file, number int, text string) string {
 	if !u.hideValues.Value || number == 0 {
 		return text
 	}
-	return comparedomain.HideValue(text, f.keyLines[number-1])
+	return comparedomain.HideValue(text, f.keyEnds[number-1])
 }
 
 func (u *UI) updateZoom(gtx layout.Context) {
@@ -436,6 +463,14 @@ func (u *UI) clipboardKey(ed *widget.Editor, name key.Name) {
 		}
 		name = "C"
 	}
+	if name == "V" && ed.SingleLine {
+		// Names are always visible and short. Taking a secret here would show a part of
+		// it and lose the rest.
+		if s := u.clip.Read(); strings.ContainsAny(s, "\r\n\x00") || utf8.RuneCountInString(s) > ed.MaxLen-ed.Len()+len([]rune(ed.SelectedText())) {
+			u.status = "Not pasted: this is a name. Click into the text below it first."
+			return
+		}
+	}
 	if name == "V" {
 		room := maxFileBytes - len(ed.Text()) + len(ed.SelectedText())
 		if text, ok := u.takeClipboard(room, ed == &u.base64.plain); ok {
@@ -530,15 +565,35 @@ func (f *file) refresh() {
 		offset += utf8.RuneCountInString(l) + 1
 	}
 	f.lineStart = append(f.lineStart, offset)
-	entries, err := comparedomain.Flatten(text)
-	f.entries, f.problem = entries, ""
-	f.comments = comparedomain.FindComments(text)
-	f.keyLines = comparedomain.KeyLines(text)
-	f.tokens = comparedomain.Highlight(text)
-	if text == "" {
-		f.tokens = [][]comparedomain.Token{nil} // the editor still shows one line
+	// Without analysis a text is still usable: no colors, no key view, fully hidden.
+	f.entries, f.comments, f.problem = nil, nil, ""
+	f.keyEnds = make([]int, len(f.lines))
+	f.tokens = make([][]comparedomain.Token, len(f.lines))
+	if !survives(func() { f.analyze(text) }) {
+		f.problem = "this text cannot be analyzed"
 	}
+}
+
+// analyze derives everything that needs to understand the text.
+func (f *file) analyze(text string) {
+	entries, err := analyzeText(text)
 	if err != nil {
 		f.problem = err.Error()
 	}
+	comments, ends, tokens := comparedomain.FindComments(text), comparedomain.KeyEnds(text), comparedomain.Highlight(text)
+	f.entries, f.comments = entries, comments
+	copy(f.keyEnds, ends)
+	copy(f.tokens, tokens)
+}
+
+// analyzeText is replaced in tests.
+var analyzeText = comparedomain.Flatten
+
+// survives reports whether f returned normally. A defect in one view must not end the
+// app, because the texts exist nowhere else. The panic value is dropped on purpose: it
+// can contain parts of the text.
+func survives(f func()) (ok bool) {
+	defer func() { ok = recover() == nil }()
+	f()
+	return true
 }

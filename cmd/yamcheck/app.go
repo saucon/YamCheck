@@ -52,6 +52,7 @@ func (a *App) exit(err error) {
 func (a *App) loop() error {
 	w := new(app.Window)
 	w.Option(app.Title("YamCheck"), app.Size(1280, 800), app.MinSize(1160, 300))
+	a.clip.OnChange(w.Invalidate)
 	var ops op.Ops
 	for {
 		switch e := w.Event().(type) {

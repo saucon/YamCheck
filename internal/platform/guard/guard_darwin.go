@@ -76,6 +76,7 @@ func (g *Guard) Attach(view uintptr, hooks Hooks) error {
 	win.Send(sel("setSharingType:"), uint(0)) // NSWindowSharingNone: not capturable
 	win.Send(sel("setRestorable:"), false)    // no saved state on disk
 	objc.ID(view).Send(sel("setAccessibilityElement:"), false)
+	restrictInputMethods(objc.ID(view))
 	if g.attached {
 		return nil
 	}
@@ -92,6 +93,20 @@ func (g *Guard) Attach(view uintptr, hooks Hooks) error {
 	g.attached = true
 	return nil
 }
+
+// restrictInputMethods allows only Latin keyboards, like password fields do. An input
+// method can read the text around the caret, so it should be one that macOS trusts.
+func restrictInputMethods(view objc.ID) {
+	if context := view.Send(sel("inputContext")); context != 0 {
+		withPool(func() {
+			latin := objc.ID(objc.GetClass("NSArray")).Send(sel("arrayWithObject:"), nsString(allLatinInput))
+			context.Send(sel("setAllowedInputSourceLocales:"), latin)
+		})
+	}
+}
+
+// allLatinInput is the value of NSAllRomanInputSourcesLocaleIdentifier.
+const allLatinInput = "NSAllRomanInputSourcesLocaleIdentifier"
 
 // filteredEvents are the NSEvent types for pressed, released and dragged mouse buttons
 // and for keys. Changes of modifier keys alone (12) are left out: they enter nothing,

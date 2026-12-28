@@ -7,7 +7,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
+	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -17,6 +19,13 @@ var mainJobs = make(chan func())
 func init() { runtime.LockOSThread() }
 
 func TestMain(m *testing.M) {
+	if name := os.Getenv(readerEnv); name != "" {
+		runReader(name)
+		return
+	}
+	if name := os.Getenv(writerEnv); name != "" {
+		runWriter(name)
+	}
 	code := make(chan int)
 	go func() { code <- m.Run() }()
 	for {
@@ -25,6 +34,13 @@ func TestMain(m *testing.M) {
 			job()
 		case c := <-code:
 			os.Exit(c)
+		default:
+			// Like the app: macOS asks for promised clipboard text on this run loop.
+			withPool(func() {
+				until := objc.ID(objc.GetClass("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.005)
+				objc.ID(objc.GetClass("NSRunLoop")).Send(sel("mainRunLoop")).Send(sel("runUntilDate:"), until)
+			})
+			time.Sleep(time.Millisecond)
 		}
 	}
 }
@@ -232,4 +248,23 @@ func TestFilteredEvents(t *testing.T) {
 	if slices.Contains(filteredEvents, flagsChanged) {
 		t.Error("the screenshot tool must not count as an attack")
 	}
+}
+
+func TestOnlyLatinInputMethods(t *testing.T) {
+	onMain(func() {
+		view := objc.ID(objc.GetClass("NSTextView")).Send(sel("new"))
+		restrictInputMethods(view)
+		allowed := view.Send(sel("inputContext")).Send(sel("allowedInputSourceLocales"))
+		if objc.Send[int](allowed, sel("count")) != 1 {
+			t.Fatal("no restriction set")
+		}
+		system, err := purego.Dlsym(purego.RTLD_DEFAULT, allLatinInput)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := **(**objc.ID)(unsafe.Pointer(&system))
+		if !objc.Send[bool](allowed.Send(sel("firstObject")), sel("isEqualToString:"), want) {
+			t.Fatal("macOS uses another value for Latin keyboards")
+		}
+	})
 }

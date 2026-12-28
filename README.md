@@ -34,7 +34,8 @@ bare binary has no sandbox, and the footer says so in red.
 
 1. Copy the current secret in the GCP console and click **Paste** under *Old*.
 2. Paste it under *New* as well (copy it again, pasting clears the clipboard), then edit.
-3. Compare, then click **Copy** under *New* and paste it into the console within 30 seconds.
+3. Compare, then click **Copy** under *New* and paste it into the console within 30
+   seconds. A copy works for one paste.
 
 | View | Shortcut | Shows |
 |---|---|---|
@@ -129,20 +130,33 @@ not included.
 | Network access | App Sandbox without network entitlement, enforced by macOS |
 | Files, crash dumps | No save function, no file entitlement, core dumps off, window state not saved |
 | Reading process memory | Hardened runtime, debugger attach denied |
-| Typing or clicking by software | Events that carry another process id are dropped and counted in the footer |
+| Typing or clicking by software | Key and mouse button events that carry another process id are dropped and counted in the footer |
 | Key loggers | Secure keyboard entry while the window has focus |
 | Accessibility API | The interface is drawn as pixels and exposes no text |
+| Input methods | Only Latin keyboards are allowed, like in password fields |
 | Screenshots | Window excluded from capture; content hidden while another app has focus |
-| Clipboard | Cleared after pasting; copies expire after 30 seconds, stay off other devices and are marked as concealed for clipboard managers |
+| Clipboard | Cleared after pasting here. Copies work for one paste: the text is handed over when a program reads it, then the clipboard is cleared. Unread copies expire after 30 seconds. Copies stay off other devices and are marked as concealed for clipboard managers |
 
 Limits you should know:
 
+- If a paste comes out empty, another program read the copy first. That can be a clipboard
+  manager or something hostile. The footer reports every read, so treat the secret as leaked.
 - While a secret is on the clipboard, any program running as you can read it. That includes
   the moment between copying in the browser and pasting here.
 - Recent macOS versions let some capture tools, including meeting apps, ignore the window
   exclusion. Use *Hide values* while sharing and keep *Hide when unfocused* on.
 - Malware running as root, or a modified copy of the app, defeats all of this. The local
   signature is ad hoc: it proves integrity, not origin.
+- Another program running as you can quit or kill the app, and unsaved texts are lost.
+- The input filter does not see text that an input method or dictation inserts, nor requests
+  to quit or close. The process id is set by macOS for normal senders, but do not take the
+  filter as proof against a program written to defeat it.
+- An input method that you installed and use can read the text you edit.
+- While values are hidden, *Edit* shows one dot per character, so line lengths are visible.
+- If a paste is refused, for example because the text is too large, the clipboard is not
+  cleared, so that nothing is lost.
+- Do not run the app from a folder that other programs or coding agents can change. Install it
+  from the released disk image.
 - Tools that remap keys by sending new events can be blocked by the input filter.
 - Fonts are embedded and cover Latin, Greek and Cyrillic. Other characters show as boxes
   but are kept and compared correctly.

@@ -107,3 +107,16 @@ func TestSortKeysKeepsLongValues(t *testing.T) {
 		t.Fatalf("long value was rewritten: %v", err)
 	}
 }
+
+func TestDeepNestingIsRefused(t *testing.T) {
+	deep := strings.Repeat("[", 5000) + strings.Repeat("]", 5000)
+	if _, err := Flatten("a: " + deep); err == nil || !strings.Contains(err.Error(), "levels deep") {
+		t.Errorf("got %v", err)
+	}
+	if !CheckMerge([]string{"a: " + deep}).Fails() {
+		t.Error("the merge check must refuse it as well")
+	}
+	if _, err := Flatten("a: " + strings.Repeat("[", 60) + strings.Repeat("]", 60)); err != nil {
+		t.Errorf("60 levels are fine: %v", err)
+	}
+}

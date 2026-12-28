@@ -107,7 +107,9 @@ func (lx *lexer) run() {
 		i = lx.closeQuote(0, lx.quote)
 		lx.emit(0, i, ClassString)
 	}
-	if code := lx.line[:lx.end]; code == "---" || code == "..." || strings.HasPrefix(code, "--- ") {
+	if code := lx.line[:lx.end]; i > 0 {
+		// The line starts inside a quoted text, so it cannot be a document marker.
+	} else if code == "---" || code == "..." || strings.HasPrefix(code, "--- ") {
 		lx.emit(0, 3, ClassSymbol)
 		i = 3
 	}

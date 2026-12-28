@@ -15,10 +15,17 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+
+	"github.com/saucon/YamCheck/internal/features/compare/comparedomain"
 )
 
-type fakeClipboard struct{ text string }
+type fakeClipboard struct {
+	text           string
+	taken, expired int
+}
 
+func (c *fakeClipboard) Taken() int        { return c.taken }
+func (c *fakeClipboard) Expired() int      { return c.expired }
 func (c *fakeClipboard) Read() string      { return c.text }
 func (c *fakeClipboard) Write(text string) { c.text = text }
 func (c *fakeClipboard) Clear()            { c.text = "" }
@@ -631,5 +638,91 @@ func TestHidingClearsEarlierMessages(t *testing.T) {
 	w.press("L")
 	if w.shows("s3cret") {
 		t.Fatal("an old message still quotes the text")
+	}
+}
+
+func TestReportsWhatBecameOfCopy(t *testing.T) {
+	w := open(t, "a: 1")
+	w.click("Copy", 0)
+	if !w.shows("one paste") {
+		t.Fatal("must say that the copy works once")
+	}
+	w.clip.taken++
+	w.frame()
+	if !w.shows("Pasted once") {
+		t.Fatal("a read must be visible, it could be another program")
+	}
+	w.click("Copy", 0)
+	if w.shows("Pasted once") {
+		t.Fatal("an old report must not cover the new copy")
+	}
+	w.clip.expired++
+	w.frame()
+	if !w.shows("Not pasted within 30 seconds") {
+		t.Fatal("expiry must be reported")
+	}
+}
+
+func TestSurvivesFailingAnalysis(t *testing.T) {
+	analyzeText = func(string) ([]comparedomain.Entry, error) { panic("s3cret") }
+	defer func() { analyzeText = comparedomain.Flatten }()
+	w := open(t, "a: s3cret-value\nb: 1")
+	f := w.ui.comparisons[0].files[0]
+	for _, mode := range []key.Name{"1", "2", "3", "4", "6"} {
+		w.press(mode)
+	}
+	if w.shows("This view failed") || !strings.Contains(f.problem, "cannot be analyzed") || strings.Contains(f.problem, "s3cret") {
+		t.Fatalf("problem %q", f.problem)
+	}
+	w.press("L")
+	w.press("2")
+	if w.shows("s3cret") {
+		t.Fatal("a text that is not understood must be hidden completely")
+	}
+}
+
+func TestSurvivesFailingView(t *testing.T) {
+	w := open(t, "a: 1", "a: 2")
+	c := w.ui.comparisons[0]
+	base := c.base
+	w.press("2")
+	c.base = nil // any defect in a view
+	w.frame()
+	if !w.shows("This view failed") {
+		t.Fatal("the app must keep running and say so")
+	}
+	c.base = base
+	w.press("1")
+	if w.shows("This view failed") || base.text.Text() != "a: 1" {
+		t.Fatal("the texts must still be there")
+	}
+}
+
+func TestSecretIsNotPastedIntoName(t *testing.T) {
+	w := open(t, "a: 1")
+	name := &w.ui.comparisons[0].files[0].name
+	w.router.Source().Execute(key.FocusCmd{Tag: name})
+	w.frame()
+	for _, secret := range []string{"a: 1\nb: 2", strings.Repeat("x", 200)} {
+		w.clip.text = secret
+		w.press("V")
+		if w.clip.text != secret || name.Text() != "Old" || !w.shows("this is a name") {
+			t.Fatalf("name %q, clipboard %q", name.Text(), w.clip.text)
+		}
+	}
+	w.clip.text = "er"
+	name.SetCaret(3, 3)
+	w.press("V")
+	if name.Text() != "Older" {
+		t.Fatalf("short names can be pasted, got %q", name.Text())
+	}
+}
+
+func TestBinaryClipboardIsRefused(t *testing.T) {
+	w := open(t, "a: 1")
+	w.clip.text = "a\x00b"
+	w.click("Paste", 0)
+	if w.clip.text == "" || w.ui.comparisons[0].files[0].text.Text() != "a: 1" {
+		t.Fatal("nothing may be cut off silently")
 	}
 }

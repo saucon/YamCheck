@@ -31,6 +31,8 @@ func TestHighlight(t *testing.T) {
 		{"unfinished", "a: \"x", `K<a>P<:>S<"x>`},
 		{"accents", "é: ü", "K<é>P<:>S<ü>"},
 		{"empty", "", ""},
+		{"open quote before a document marker", "a: \"\n---\nb", `K<a>P<:>S<">|S<--->|S<b>`},
+		{"open quote before an end marker", "a: '\n...", "K<a>P<:>S<'>|S<...>"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,7 +53,7 @@ func TestHighlight(t *testing.T) {
 }
 
 func TestHighlightNeverBreaks(t *testing.T) {
-	parts := []string{"a", ":", " ", "\"", "'", "#", "[", "]", "{", "}", ",", "|", "-", "\n", "&", "*", "\\", "é", "1"}
+	parts := []string{"a", ":", " ", "\"", "'", "#", "[", "]", "{", "}", ",", "|", "-", "\n", "&", "*", "\\", "é", "1", "\n---\n", "\n...\n"}
 	seed := uint32(7)
 	for range 5000 {
 		var b strings.Builder

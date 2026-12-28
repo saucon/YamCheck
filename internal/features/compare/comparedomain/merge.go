@@ -193,6 +193,9 @@ func loadText(i int, text string) *textWalk {
 		w.report(Finding{Kind: NotAnObject}, root.Line)
 		return w
 	}
+	if tooDeep(root, maxNesting) {
+		return refuse(i, errNesting)
+	}
 	w.repeated(root, "")
 	if err := w.object(root, "", 0); err != nil {
 		return refuse(i, err)
