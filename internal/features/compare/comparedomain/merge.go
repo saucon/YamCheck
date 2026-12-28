@@ -447,6 +447,8 @@ const (
 	Missing ChangeKind = iota
 	// Different settings have another value.
 	Different
+	// MovedDifferent settings have another value and come from another text.
+	MovedDifferent
 	// Moved settings kept their value but come from another text.
 	Moved
 	// Fresh settings did not exist before.
@@ -474,6 +476,8 @@ func CompareSettings(before, after []Setting) []SettingChange {
 		switch {
 		case !ok:
 			out = append(out, SettingChange{Kind: Missing, Path: s.Path, Before: s.Place})
+		case p.Value != s.Value && p.Text != s.Text:
+			out = append(out, SettingChange{Kind: MovedDifferent, Path: s.Path, Before: s.Place, After: p})
 		case p.Value != s.Value:
 			out = append(out, SettingChange{Kind: Different, Path: s.Path, Before: s.Place, After: p})
 		case p.Text != s.Text:

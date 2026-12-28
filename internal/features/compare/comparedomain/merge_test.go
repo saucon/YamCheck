@@ -115,14 +115,14 @@ func TestMergeSurvivesHostileAliases(t *testing.T) {
 }
 
 func TestCompareSettings(t *testing.T) {
-	before := CheckMerge([]string{"gone: 1\nsame: 1\nother: 1", "moved: 1\nboth: 1"}).Settings
-	after := CheckMerge([]string{"same: 1\nother: 2\nmoved: 1", "fresh: 1\nemptied:"}).Settings
-	names := map[ChangeKind]string{Missing: "missing", Different: "changed", Fresh: "added", Moved: "moved"}
+	before := CheckMerge([]string{"gone: 1\nsame: 1\nother: 1", "moved: 1\nboth: 1\nshifted: 1"}).Settings
+	after := CheckMerge([]string{"same: 1\nother: 2\nmoved: 1\nshifted: 2", "fresh: 1\nemptied:"}).Settings
+	names := map[ChangeKind]string{Missing: "missing", Different: "changed", MovedDifferent: "moved+changed", Fresh: "added", Moved: "moved"}
 	var got []string
 	for _, c := range CompareSettings(before, after) {
 		got = append(got, names[c.Kind]+":"+c.Path)
 	}
-	if g := strings.Join(got, " "); g != "missing:both missing:gone changed:other moved:moved added:fresh" {
+	if g := strings.Join(got, " "); g != "missing:both missing:gone changed:other moved+changed:shifted moved:moved added:fresh" {
 		t.Fatalf("got %s", g)
 	}
 }

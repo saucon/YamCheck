@@ -190,6 +190,9 @@ func (u *UI) options(gtx layout.Context) layout.Dimensions {
 		if u.mode == modeSide || u.mode == modeKeys {
 			items = append(items, layout.Rigid(u.checkbox(&u.onlyChanges, "Only changes")))
 		}
+		if u.mode == modeKeys {
+			items = append(items, layout.Rigid(u.checkbox(&u.oneList, "All files in one list")))
+		}
 		if u.mode == modeEdit {
 			items = append(items, layout.Rigid(u.checkbox(&u.vimKeys, "Vim keys")))
 		}

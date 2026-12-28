@@ -184,17 +184,22 @@ func pad(s string, width int) string {
 	return s
 }
 
-// keyRow compares values by key path, whatever the order or formatting.
-func (u *UI) keyRow(gtx layout.Context, c *comparison, i int) layout.Dimensions {
-	row := c.keyRows[c.visibleKeys[i]]
-	lines := make([]line, len(row.Cells))
-	for n, cell := range row.Cells {
+// keyCells draws the values of a key next to each other.
+func (u *UI) keyCells(gtx layout.Context, cells []comparedomain.KeyCell) layout.Dimensions {
+	lines := make([]line, len(cells))
+	for n, cell := range cells {
 		value := cell.Value
 		if u.hideValues.Value && cell.Kind != comparedomain.Absent {
 			value = comparedomain.HiddenValue
 		}
 		lines[n] = line{kind: cell.Kind, isBase: n == 0, gutter: number(cell.Line), text: value, spans: cell.Spans, tokens: valueTokens(value)}
 	}
+	return u.drawRow(gtx, lines, u.numberGutter(gtx))
+}
+
+// keyRow compares values by key path, whatever the order or formatting.
+func (u *UI) keyRow(gtx layout.Context, c *comparison, i int) layout.Dimensions {
+	row := c.keyRows[c.visibleKeys[i]]
 	return layout.Flex{Axis: layout.Vertical}.Layout(
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -202,7 +207,7 @@ func (u *UI) keyRow(gtx layout.Context, c *comparison, i int) layout.Dimensions 
 			path.Color = classColors[comparedomain.ClassKey]
 			return layout.Inset{Top: 6, Left: 10, Bottom: 2}.Layout(gtx, path.Layout)
 		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.drawRow(gtx, lines, u.numberGutter(gtx)) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, row.Cells) }),
 	)
 }
 

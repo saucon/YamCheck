@@ -52,10 +52,10 @@ func TestMergeWorks(t *testing.T) {
 
 func TestMergeComparesWithOldTexts(t *testing.T) {
 	w := openMerge(t,
-		[2]string{"gone: 1\nmoved: 1\nother: 1", "other: 2"},
-		[2]string{"x: 1", "x: 1\nmoved: 1\nfresh: 1"},
+		[2]string{"gone: 1\nmoved: 1\nother: 1\nboth: 1", "other: 2"},
+		[2]string{"x: 1", "x: 1\nmoved: 1\nfresh: 1\nboth: 2"},
 	)
-	for _, want := range []string{"Missing:", "Changed value", "Moved to another file", "Added:"} {
+	for _, want := range []string{"Missing:", "Changed value, same file", "Moved to another file, changed value", "Moved to another file, same value", "Added:"} {
 		if !w.shows(want) {
 			t.Errorf("missing section %q", want)
 		}

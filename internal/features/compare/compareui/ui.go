@@ -108,6 +108,8 @@ type UI struct {
 	comparisons []*comparison
 	merge       comparedomain.Merge
 	mergeItems  []*mergeItem
+	combined    []comparedomain.CombinedKey // the key view as one list
+	oneList     widget.Bool
 	created     int // comparisons created so far, for default names
 	mode        viewMode
 	focused     bool
@@ -291,6 +293,10 @@ func (u *UI) update(gtx layout.Context) {
 	u.updateMerge(gtx)
 	if u.onlyChanges.Update(gtx) {
 		u.stale = true
+	}
+	if u.oneList.Update(gtx) {
+		u.lists[modeKeys].Position = layout.Position{}
+		u.current = -1
 	}
 	if u.vimKeys.Update(gtx) {
 		u.toggleVim()
@@ -507,6 +513,7 @@ func (u *UI) recompute() {
 		c.recompute(u.noComments.Value, u.onlyChanges.Value)
 	}
 	u.recomputeMerge()
+	u.recomputeAllKeys()
 	u.current = -1
 }
 

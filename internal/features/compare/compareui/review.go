@@ -40,6 +40,9 @@ func (u *UI) bodyLen(c *comparison) int {
 }
 
 func (u *UI) listLen() int {
+	if u.allKeys() {
+		return len(u.combined)
+	}
 	n := 0
 	for _, c := range u.comparisons {
 		n += 1 + u.bodyLen(c)
@@ -73,7 +76,9 @@ func (u *UI) headerIndex(c *comparison) int {
 // scrollTo brings a comparison to the top.
 func (u *UI) scrollTo(c *comparison) {
 	first := 0
-	if u.mode == modeEdit {
+	if u.allKeys() {
+		first = u.firstKeyOf(c)
+	} else if u.mode == modeEdit {
 		for i, other := range u.comparisons {
 			if other == c {
 				first = i
@@ -87,6 +92,9 @@ func (u *UI) scrollTo(c *comparison) {
 }
 
 func (u *UI) isChange(i int) bool {
+	if u.allKeys() {
+		return u.combined[i].Changed()
+	}
 	at, row := u.locate(i)
 	c := u.comparisons[at]
 	return row >= 0 && row < c.rowCount(u.mode) && c.changed(u.mode, row)
@@ -137,7 +145,11 @@ func (u *UI) review(gtx layout.Context) layout.Dimensions {
 	case modeMerge:
 		u.mergeView(gtx)
 	default:
-		u.resultStack(gtx)
+		if u.allKeys() {
+			u.allKeysView(gtx)
+		} else {
+			u.resultStack(gtx)
+		}
 	}
 	return layout.Dimensions{Size: size}
 }
@@ -305,10 +317,15 @@ func (u *UI) resultItem(gtx layout.Context, i, pinned int) layout.Dimensions {
 	default:
 		dims = u.keyRow(gtx, c, row)
 	}
+	u.markCurrent(gtx, i, dims)
+	return dims
+}
+
+// markCurrent marks the change that was jumped to last.
+func (u *UI) markCurrent(gtx layout.Context, i int, dims layout.Dimensions) {
 	if i == u.current {
 		fill(gtx, colCurrent, image.Rect(0, 0, gtx.Dp(4), dims.Size.Y))
 	}
-	return dims
 }
 
 // editStack shows the editors of all comparisons underneath each other.

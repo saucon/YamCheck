@@ -70,10 +70,11 @@ func (u *UI) findingText(f comparedomain.Finding) string {
 }
 
 var changeHeadings = map[comparedomain.ChangeKind]string{
-	comparedomain.Missing:   "Missing: in the old texts, not in the new ones",
-	comparedomain.Different: "Changed value",
-	comparedomain.Moved:     "Moved to another file, same value",
-	comparedomain.Fresh:     "Added: only in the new texts",
+	comparedomain.Missing:        "Missing: in the old texts, not in the new ones",
+	comparedomain.Different:      "Changed value, same file",
+	comparedomain.MovedDifferent: "Moved to another file, changed value",
+	comparedomain.Moved:          "Moved to another file, same value",
+	comparedomain.Fresh:          "Added: only in the new texts",
 }
 
 // recomputeMerge builds the report for the merge check view.

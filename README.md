@@ -51,6 +51,8 @@ bare binary has no sandbox, and the footer says so in red.
   below the others. Names can be edited. **Fold** collapses a file.
 - With many files, use **Fold all** and click the one to work on: in *Edit* it gets all the
   free space. Untick **File list** to use the full width.
+- **All files in one list** in *Keys* shows the keys of all files as a single alphabetical list,
+  with the file each key belongs to. A key defined in two files appears twice.
 - **Previous change** and **Next change** go through the changes of all files.
 - **Add version** adds a column to one file. All its versions are compared with the *base*.
 - **Sort A-Z** orders object keys at every depth, ignoring case. List order is kept. The
@@ -81,7 +83,8 @@ version of each file takes part. While it is empty, the base is used instead.
 - **Loads, but check this:** data that disappears without an error, such as empty values, the
   keys `Port` and `port` in one file, or anything after a second `---`.
 - **Missing, changed, moved, added:** the merged new texts against the merged old ones. A key
-  that only moved to another secret is not reported as missing.
+  that moved to another secret is not reported as missing. It has its own section, depending
+  on whether its value changed as well.
 - **Merged result:** every key with its value, file and line, if the merge works.
 
 Click a place to open that line in *Edit*.

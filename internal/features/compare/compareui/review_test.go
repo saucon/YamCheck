@@ -218,3 +218,73 @@ func TestFileListCanBeHidden(t *testing.T) {
 		t.Fatal("must come back")
 	}
 }
+
+func TestKeysOfAllFilesInOneList(t *testing.T) {
+	w := open(t, "b: 1\nmoved: 1", "b: 2")
+	w.click("Add file", 0)
+	c := w.ui.comparisons[1]
+	w.ui.replaceText(c.files[0], "a: 1\nz: 1")
+	w.ui.replaceText(c.files[1], "a: 1\nz: 1\nmoved: 1")
+	w.press("4")
+	if w.shows("Old, 2 files") {
+		t.Fatal("one section per file is the default")
+	}
+	w.click("All files in one list", 0)
+	if !w.shows("Old, 2 files") || !w.shows("moved from File 1 to File 2") || len(w.ui.combined) != 4 {
+		t.Fatalf("%d keys", len(w.ui.combined))
+	}
+	first, second := w.find("a"), w.find("b")
+	if len(first) == 0 || len(second) == 0 || first[0].Min.Y >= second[0].Min.Y {
+		t.Fatal("keys must be sorted across files")
+	}
+	w.click("Next change", 0)
+	if w.ui.current != 1 {
+		t.Fatalf("jumped to %d, want the changed b", w.ui.current)
+	}
+	w.click("File 2", 0)
+	w.click("Only changes", 0)
+	if len(w.ui.combined) != 2 {
+		t.Fatalf("%d changed keys", len(w.ui.combined))
+	}
+	w.press("L")
+	if w.shows("s3cret") || !w.shows("moved") {
+		t.Fatal("keys stay visible while hidden")
+	}
+	w.click("All files in one list", 0)
+	if w.shows("Old, 2 files") {
+		t.Fatal("must switch back")
+	}
+}
+
+func TestOneKeyListExplainsProblems(t *testing.T) {
+	w := open(t)
+	w.press("4")
+	w.click("All files in one list", 0)
+	if !w.shows("Nothing here yet") {
+		t.Fatal("empty state missing")
+	}
+	w.ui.replaceText(w.ui.comparisons[0].files[1], "a: [")
+	w.frame()
+	if !w.shows("Fix the YAML of New") {
+		t.Fatal("must name the file that cannot be read")
+	}
+	w.ui.replaceText(w.ui.comparisons[0].files[1], "a: 1")
+	w.ui.replaceText(w.ui.comparisons[0].files[0], "a: 1")
+	w.click("Only changes", 0)
+	if !w.shows("No differences") {
+		t.Fatal("must say that nothing changed")
+	}
+}
+
+func TestOneKeyListHidesValues(t *testing.T) {
+	w := open(t, "k: s3cret-a", "k: s3cret-b")
+	w.press("4")
+	w.click("All files in one list", 0)
+	if !w.shows("s3cret-b") {
+		t.Fatal("precondition: values visible")
+	}
+	w.press("L")
+	if w.shows("s3cret") {
+		t.Fatal("values must be hidden")
+	}
+}
