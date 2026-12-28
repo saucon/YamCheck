@@ -1,6 +1,7 @@
 package comparedomain
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -118,5 +119,29 @@ func TestDeepNestingIsRefused(t *testing.T) {
 	}
 	if _, err := Flatten("a: " + strings.Repeat("[", 60) + strings.Repeat("]", 60)); err != nil {
 		t.Errorf("60 levels are fine: %v", err)
+	}
+}
+
+func TestNewAndRemovedKeys(t *testing.T) {
+	flatten := func(text string) []Entry {
+		e, err := Flatten(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	rows := CompareKeys(flatten("a: 1\nb: 1\nc: 1"), flatten("a: 1\nb: 2\nd: 1"), flatten("a: 1\nc: 1"))
+	var got []string
+	for _, r := range rows {
+		got = append(got, fmt.Sprintf("%s %v %v", r.Path, r.IsNew(), r.RemovedIn()))
+	}
+	if g := strings.Join(got, " "); g != "a false [] b false [2] c false [1] d true []" {
+		t.Errorf("got %s", g)
+	}
+	if s := CountKeys(rows, 1); s != (KeyStats{New: 1, Removed: 1, Changed: 1}) {
+		t.Errorf("first version %+v", s)
+	}
+	if s := CountKeys(rows, 2); s != (KeyStats{Removed: 1}) {
+		t.Errorf("second version %+v", s)
 	}
 }

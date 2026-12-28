@@ -108,6 +108,9 @@ func (c *comparison) recompute(hideComments, onlyChanges bool) {
 		}
 	}
 	c.keyRows = comparedomain.CompareKeys(entries[0], entries[1:]...)
+	for i, f := range cols {
+		f.keyStats = comparedomain.CountKeys(c.keyRows, i)
+	}
 	c.visibleRows = pick(len(c.rows), func(i int) bool { return !onlyChanges || c.rows[i].Changed() })
 	c.visibleKeys = pick(len(c.keyRows), func(i int) bool { return !onlyChanges || c.keyRows[i].Changed() })
 }

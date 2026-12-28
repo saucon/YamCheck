@@ -22,6 +22,15 @@ func (u *UI) recomputeAllKeys() {
 		before, after = append(before, b.entries), append(after, a.entries)
 	}
 	u.combined = comparedomain.CombineKeys(before, after)
+	moved := 0
+	rows := make([]comparedomain.KeyRow, len(u.combined))
+	for i, k := range u.combined {
+		rows[i] = k.KeyRow
+		if k.Moved() {
+			moved++
+		}
+	}
+	u.combinedSum = fmt.Sprintf("%s, %d moved", keyCounts(comparedomain.CountKeys(rows, 1)), moved)
 	if u.onlyChanges.Value {
 		u.combined = slices.DeleteFunc(u.combined, func(k comparedomain.CombinedKey) bool { return !k.Changed() })
 	}
@@ -63,7 +72,7 @@ func (u *UI) allKeysView(gtx layout.Context) layout.Dimensions {
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X -= gtx.Dp(style.Width())
-			titles := []string{fmt.Sprintf("Old, %d files", len(u.comparisons)), fmt.Sprintf("New, %d files", len(u.comparisons))}
+			titles := []string{fmt.Sprintf("Old, %d files", len(u.comparisons)), fmt.Sprintf("New, %d files", len(u.comparisons)) + "     " + u.combinedSum}
 			return columnsOf(gtx, 2, func(gtx layout.Context, i int) layout.Dimensions {
 				return bar(gtx, colStrip, func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Bottom: 8, Top: 2}.Layout(gtx, u.label(titles[i], colText))
@@ -97,11 +106,7 @@ func (u *UI) combinedRow(gtx layout.Context, i int) layout.Dimensions {
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 6, Left: 10, Right: 10, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				path := material.Label(u.theme, u.codeSize, k.Path)
-				path.Color = classColors[comparedomain.ClassKey]
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, path.Layout), layout.Rigid(u.label(where, color)))
-			})
+			return u.keyTitle(gtx, k.KeyRow, nil, where, color)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, k.Cells) }),
 	)

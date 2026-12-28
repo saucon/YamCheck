@@ -77,6 +77,7 @@ type file struct {
 	comments  []int                   // rune offset of the comment per line, nil if none
 	marks     []lineMark              // per line, relative to the base
 	stats     comparedomain.Stats
+	keyStats  comparedomain.KeyStats
 
 	tab, setBase, paste, copy, sort, remove widget.Clickable
 }
@@ -110,7 +111,8 @@ type UI struct {
 	mergeItems  []*mergeItem
 	combined    []comparedomain.CombinedKey // the key view as one list
 	oneList     widget.Bool
-	created     int // comparisons created so far, for default names
+	combinedSum string // what changed, for the title
+	created     int    // comparisons created so far, for default names
 	mode        viewMode
 	focused     bool
 	stale       bool

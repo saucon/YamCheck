@@ -1,9 +1,11 @@
 package compareui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strconv"
+	"strings"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -197,15 +199,46 @@ func (u *UI) keyCells(gtx layout.Context, cells []comparedomain.KeyCell) layout.
 	return u.drawRow(gtx, lines, u.numberGutter(gtx))
 }
 
+// keyTitle shows a key path, whether the key is new or removed, and a note on the right.
+func (u *UI) keyTitle(gtx layout.Context, row comparedomain.KeyRow, cols []*file, note string, noteColor color.NRGBA) layout.Dimensions {
+	path := material.Label(u.theme, u.codeSize, row.Path)
+	path.Color = classColors[comparedomain.ClassKey]
+	status, statusColor := "", colBad
+	switch removed := row.RemovedIn(); {
+	case row.IsNew():
+		status, statusColor = "new key", colGood
+	case len(removed) == len(row.Cells)-1 && len(removed) > 0:
+		status = "removed key"
+	case len(removed) > 0:
+		var names []string
+		for _, i := range removed {
+			names = append(names, cols[i].title())
+		}
+		status = "removed key in " + strings.Join(names, ", ")
+	}
+	return layout.Inset{Top: 6, Left: 10, Right: 10, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Baseline}.Layout(
+			gtx,
+			layout.Rigid(path.Layout),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: 12}.Layout(gtx, u.label(status, statusColor))
+			}),
+			layout.Rigid(u.label(note, noteColor)),
+		)
+	})
+}
+
+func keyCounts(s comparedomain.KeyStats) string {
+	return fmt.Sprintf("%d new, %d removed, %d changed", s.New, s.Removed, s.Changed)
+}
+
 // keyRow compares values by key path, whatever the order or formatting.
 func (u *UI) keyRow(gtx layout.Context, c *comparison, i int) layout.Dimensions {
 	row := c.keyRows[c.visibleKeys[i]]
 	return layout.Flex{Axis: layout.Vertical}.Layout(
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			path := material.Label(u.theme, u.codeSize, row.Path)
-			path.Color = classColors[comparedomain.ClassKey]
-			return layout.Inset{Top: 6, Left: 10, Bottom: 2}.Layout(gtx, path.Layout)
+			return u.keyTitle(gtx, row, c.columns(), "", colMuted)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, row.Cells) }),
 	)

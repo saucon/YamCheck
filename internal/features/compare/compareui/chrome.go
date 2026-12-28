@@ -290,7 +290,11 @@ func (u *UI) headerState(gtx layout.Context, f *file) layout.Dimensions {
 	size := fmt.Sprintf("%.1f of 64 KiB", float64(len(f.content))/1024)
 	role := u.vimState(f)
 	if f != f.owner.base {
-		role += fmt.Sprintf("+%d -%d   ", f.stats.Added, f.stats.Removed)
+		if u.mode == modeKeys {
+			role += keyCounts(f.keyStats) + "   "
+		} else {
+			role += fmt.Sprintf("+%d -%d   ", f.stats.Added, f.stats.Removed)
+		}
 	}
 	state, c := role+size+"   valid YAML", colMuted
 	switch {

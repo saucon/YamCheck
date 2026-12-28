@@ -51,6 +51,7 @@ bare binary has no sandbox, and the footer says so in red.
   below the others. Names can be edited. **Fold** collapses a file.
 - With many files, use **Fold all** and click the one to work on: in *Edit* it gets all the
   free space. Untick **File list** to use the full width.
+- *Keys* labels every key that is new or removed and shows the totals.
 - **All files in one list** in *Keys* shows the keys of all files as a single alphabetical list,
   with the file each key belongs to. A key defined in two files appears twice.
 - **Previous change** and **Next change** go through the changes of all files.

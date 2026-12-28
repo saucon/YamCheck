@@ -288,3 +288,25 @@ func TestOneKeyListHidesValues(t *testing.T) {
 		t.Fatal("values must be hidden")
 	}
 }
+
+func TestKeysShowNewAndRemoved(t *testing.T) {
+	w := open(t, "gone: 1\nsame: 1\nother: 1", "same: 1\nfresh: 1\nother: 2")
+	w.press("4")
+	for _, oneList := range []bool{false, true} {
+		w.ui.oneList.Value = oneList
+		w.frame()
+		if len(w.find("new key")) != 1 || len(w.find("removed key")) != 1 {
+			t.Errorf("one list %v: labels missing", oneList)
+		}
+		if !w.shows("1 new, 1 removed, 1 changed") {
+			t.Errorf("one list %v: totals missing", oneList)
+		}
+	}
+	w.ui.oneList.Value = false
+	w.ui.addVersion(w.ui.comparisons[0])
+	w.ui.replaceText(w.ui.comparisons[0].files[2], "gone: 1\nsame: 1\nother: 1")
+	w.frame()
+	if !w.shows("removed key in New") {
+		t.Error("with several versions the label must name the one that lacks the key")
+	}
+}

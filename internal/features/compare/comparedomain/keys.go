@@ -180,6 +180,41 @@ func (r KeyRow) Changed() bool {
 	return false
 }
 
+// IsNew reports whether the base does not have the key.
+func (r KeyRow) IsNew() bool { return r.Cells[0].Kind == Absent }
+
+// RemovedIn returns the columns that miss a key of the base.
+func (r KeyRow) RemovedIn() []int {
+	var out []int
+	for i, c := range r.Cells[1:] {
+		if !r.IsNew() && c.Kind == Absent {
+			out = append(out, i+1)
+		}
+	}
+	return out
+}
+
+// KeyStats counts keys by what happened to them.
+type KeyStats struct{ New, Removed, Changed int }
+
+// CountKeys compares column col with the base.
+func CountKeys(rows []KeyRow, col int) KeyStats {
+	var s KeyStats
+	for _, r := range rows {
+		switch r.Cells[col].Kind {
+		case Added:
+			s.New++
+		case Changed:
+			s.Changed++
+		case Absent:
+			if !r.IsNew() {
+				s.Removed++
+			}
+		}
+	}
+	return s
+}
+
 // CompareKeys compares files key by key, ignoring order, formatting and comments.
 // Base keys come first in base order, followed by keys only other files have.
 func CompareKeys(base []Entry, targets ...[]Entry) []KeyRow {
