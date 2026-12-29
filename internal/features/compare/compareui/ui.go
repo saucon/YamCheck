@@ -55,12 +55,12 @@ const (
 	modeSide
 	modeUnified
 	modeKeys
-	modeBase64
 	modeMerge
+	modeBase64 // a separate tool, not a view of the files
 	modeCount
 )
 
-var modeNames = [modeCount]string{"Edit", "Side by side", "Git diff", "Keys", "Base64", "Merge check"}
+var modeNames = [modeCount]string{"Edit", "Side by side", "Git diff", "Keys", "Merge check", "Base64 tool"}
 
 // file is one YAML text with its editor and everything derived from the content.
 type file struct {
@@ -109,6 +109,8 @@ type UI struct {
 	now        func() time.Time
 
 	base64      base64Tool
+	find        findBar
+	generation  int // counts recomputations
 	comparisons []*comparison
 	merge       comparedomain.Merge
 	mergeItems  []*mergeItem
@@ -117,6 +119,7 @@ type UI struct {
 	combinedSum string // what changed, for the title
 	created     int    // comparisons created so far, for default names
 	mode        viewMode
+	fileMode    viewMode // the view to return to from the Base64 tool
 	focused     bool
 	stale       bool
 	status      string
@@ -135,6 +138,7 @@ type UI struct {
 	sidebarList widget.List
 	showList    widget.Bool
 	foldAll     widget.Clickable
+	joinOld     widget.Clickable
 	checkUpdate widget.Clickable
 
 	modeButtons                [modeCount]widget.Clickable
@@ -161,6 +165,7 @@ func NewUI(clip Clipboard, protection Protection) *UI {
 	u.autoHide.Value, u.hideValues.Value = true, true
 	u.resetLists()
 	u.base64.init()
+	u.find.init()
 	u.showList.Value = true
 	u.addComparison()
 	return u
@@ -280,7 +285,11 @@ func (u *UI) update(gtx layout.Context) {
 	u.updateShortcuts(gtx)
 	for m := range u.modeButtons {
 		if u.modeButtons[m].Clicked(gtx) {
-			u.mode, u.current = viewMode(m), -1
+			if viewMode(m) == modeBase64 && u.mode == modeBase64 {
+				u.setMode(u.fileMode)
+			} else {
+				u.setMode(viewMode(m))
+			}
 		}
 	}
 	if u.add.Clicked(gtx) {
@@ -329,12 +338,23 @@ func (u *UI) update(gtx layout.Context) {
 	if u.stale {
 		u.recompute()
 	}
+	if u.joinOld.Clicked(gtx) {
+		u.joinOldFiles()
+	}
+	u.updateFind(gtx)
 	if u.previousChange.Clicked(gtx) {
 		u.jump(-1)
 	}
 	if u.nextChange.Clicked(gtx) {
 		u.jump(1)
 	}
+}
+
+func (u *UI) setMode(m viewMode) {
+	if m != modeBase64 {
+		u.fileMode = m
+	}
+	u.mode, u.current = m, -1
 }
 
 func (u *UI) resizeCode(size unit.Sp) {
@@ -347,12 +367,16 @@ const hiddenRune = '•'
 // updateHideValues switches secrets to placeholders before anything is drawn. Unlike
 // excluding the window from capture, this does not depend on the capturing program.
 func (u *UI) updateHideValues(gtx layout.Context) {
+	toggled := u.hideValues.Update(gtx)
 	if pressed(gtx, key.Filter{Name: "L", Required: key.ModShortcut}) {
 		u.hideValues.Value = !u.hideValues.Value
-		u.status = ""
+		toggled = true
 	}
-	if u.hideValues.Update(gtx) {
+	if toggled {
 		u.status = "" // an earlier message may quote the text
+		if u.hideValues.Value {
+			u.find.query.SetText("") // and a query can be a value
+		}
 	}
 	mask := rune(0)
 	if u.hideValues.Value {
@@ -400,6 +424,7 @@ func (u *UI) updateZoom(gtx layout.Context) {
 
 func (u *UI) updateShortcuts(gtx layout.Context) {
 	u.updateZoom(gtx)
+	u.find.asked = pressed(gtx, key.Filter{Name: "F", Required: key.ModShortcut}) // before Vim takes it
 	for m := range modeCount {
 		name := key.Name(rune('1' + m))
 		for {
@@ -408,7 +433,7 @@ func (u *UI) updateShortcuts(gtx layout.Context) {
 				break
 			}
 			if ke, ok := ev.(key.Event); ok && ke.State == key.Press {
-				u.mode, u.current = m, -1
+				u.setMode(m)
 			}
 		}
 	}
@@ -483,11 +508,18 @@ func (u *UI) clipboardKey(ed *widget.Editor, name key.Name) {
 		}
 		name = "C"
 	}
+	if name == "V" && ed == &u.find.query && u.hideValues.Value {
+		u.status = "Not pasted: the search shows its text. Show the values first."
+		return
+	}
 	if name == "V" && ed.SingleLine {
 		// Names are always visible and short. Taking a secret here would show a part of
 		// it and lose the rest.
 		if s := u.clip.Read(); strings.ContainsAny(s, "\r\n\x00") || utf8.RuneCountInString(s) > ed.MaxLen-ed.Len()+len([]rune(ed.SelectedText())) {
 			u.status = "Not pasted: this is a name. Click into the text below it first."
+			if ed == &u.find.query {
+				u.status = fmt.Sprintf("Not pasted: the search takes one line of up to %d characters.", maxQueryRunes)
+			}
 			return
 		}
 	}
@@ -515,6 +547,8 @@ func (u *UI) clipboardKey(ed *widget.Editor, name key.Name) {
 // recompute derives all comparison data from the current texts.
 func (u *UI) recompute() {
 	u.stale = false
+	u.generation++
+	u.forgetRemoved()
 	u.base64.refresh()
 	hasContent := u.base64.source != ""
 	for _, f := range u.allFiles() {

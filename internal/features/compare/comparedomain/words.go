@@ -1,9 +1,6 @@
 package comparedomain
 
-import (
-	"slices"
-	"unicode"
-)
+import "slices"
 
 // longWord is the length from which a replaced word, such as a key or certificate, is
 // narrowed to the characters that differ.
@@ -47,10 +44,9 @@ func changedWords(a, b string) (inA, inB []Span) {
 // rune position of every piece, plus the end of the line.
 func splitWords(line string) (words []string, starts []int) {
 	runes := []rune(line)
-	inWord := func(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
 	for i := 0; i < len(runes); {
 		end := i + 1
-		for inWord(runes[i]) && end < len(runes) && inWord(runes[end]) {
+		for isWordRune(runes[i]) && end < len(runes) && isWordRune(runes[end]) {
 			end++
 		}
 		words = append(words, string(runes[i:end]))

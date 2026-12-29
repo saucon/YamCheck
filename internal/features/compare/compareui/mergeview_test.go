@@ -23,7 +23,7 @@ func openMerge(t *testing.T, pairs ...[2]string) *window {
 		w.ui.replaceText(c.files[0], p[0])
 		w.ui.replaceText(c.files[1], p[1])
 	}
-	w.press("6")
+	w.press("5")
 	w.frame()
 	return w
 }
@@ -94,7 +94,7 @@ func TestMergePlaceOpensLine(t *testing.T) {
 	if len(f.text.Regions(start, start, nil)) == 0 {
 		t.Fatal("the line must be scrolled into view")
 	}
-	w.press("6")
+	w.press("5")
 	w.click("File 1", 0)
 	if w.ui.mode != modeEdit {
 		t.Fatal("the file list must lead to the file")

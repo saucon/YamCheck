@@ -106,9 +106,9 @@ func (u *UI) combinedRow(gtx layout.Context, i int) layout.Dimensions {
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return u.keyTitle(gtx, k.KeyRow, nil, where, color)
+			return u.keyTitle(gtx, k.KeyRow, nil, where, color, u.found(nil, i, 0, k.Path))
 		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, k.Cells) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, nil, i, k.Cells) }),
 	)
 	u.markCurrent(gtx, i, dims)
 	return dims

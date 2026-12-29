@@ -23,6 +23,8 @@ type comparison struct {
 	folded bool
 	height unit.Dp // chosen height in the edit view, 0 for automatic
 
+	joined joined
+
 	resize     gesture.Drag
 	resizeFrom float32
 
@@ -256,7 +258,7 @@ func (u *UI) updateComparison(gtx layout.Context, c *comparison) {
 	if c.open.Clicked(gtx) {
 		c.folded = false
 		if u.mode == modeMerge {
-			u.mode = modeEdit
+			u.setMode(modeEdit)
 		}
 		u.scrollTo(c)
 	}

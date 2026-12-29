@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -54,6 +55,7 @@ type line struct {
 	text   string
 	spans  []comparedomain.Span
 	tokens []comparedomain.Token
+	found  []foundMark // positions in text, which is what is shown
 }
 
 // drawLine lays out a line and returns a function painting it at the row's height.
@@ -102,6 +104,9 @@ func (u *UI) drawLine(gtx layout.Context, l line, gutter int) (int, func(height 
 		for _, m := range marks {
 			fill(gtx, hot, m.Bounds)
 		}
+		for _, m := range l.found {
+			m.paint(gtx, body.Regions(m.From, m.To, nil), image.Point{})
+		}
 		bodyCall.Add(gtx.Ops)
 	}
 }
@@ -146,17 +151,36 @@ func number(n int) string {
 	return strconv.Itoa(n)
 }
 
+// sideTexts returns what is shown of a row, per column.
+func (u *UI) sideTexts(c *comparison, row comparedomain.Row) []string {
+	cols, texts := c.columns(), make([]string, len(row.Cells))
+	for n, cell := range row.Cells {
+		texts[n] = u.display(cols[n], cell.Line, cell.Text)
+	}
+	return texts
+}
+
 func (u *UI) sideRow(gtx layout.Context, c *comparison, i int) layout.Dimensions {
 	cols, row := c.columns(), c.rows[c.visibleRows[i]]
-	lines := make([]line, len(row.Cells))
+	lines, texts := make([]line, len(row.Cells)), u.sideTexts(c, row)
 	for n, cell := range row.Cells {
-		text := u.display(cols[n], cell.Line, cell.Text)
+		text := texts[n]
 		lines[n] = line{
 			kind: cell.Kind, isBase: n == 0, gutter: number(cell.Line), text: text,
 			spans: cell.Spans, tokens: u.tokensOf(cols[n], cell.Line, text),
+			found: u.found(c, i, n, text),
 		}
 	}
 	return u.drawRow(gtx, lines, u.numberGutter(gtx))
+}
+
+// unifiedText returns what is shown of a line, and the version and line it is from.
+func (u *UI) unifiedText(c *comparison, item unifiedItem) (*file, int, string) {
+	f, n := item.target, item.line.New
+	if n == 0 {
+		f, n = c.base, item.line.Old
+	}
+	return f, n, u.display(f, n, item.line.Text)
 }
 
 func (u *UI) unifiedRow(gtx layout.Context, c *comparison, i int) layout.Dimensions {
@@ -169,13 +193,10 @@ func (u *UI) unifiedRow(gtx layout.Context, c *comparison, i int) layout.Dimensi
 	l := item.line
 	digits := len(strconv.Itoa(u.mostLines()))
 	numbers := pad(number(l.Old), digits) + " " + pad(number(l.New), digits)
-	f, n := item.target, l.New
-	if n == 0 {
-		f, n = c.base, l.Old
-	}
-	text := u.display(f, n, l.Text)
+	f, n, text := u.unifiedText(c, item)
 	return u.drawRow(gtx, []line{{
 		kind: l.Kind, gutter: numbers, text: text, spans: l.Spans, tokens: u.tokensOf(f, n, text),
+		found: u.found(c, i, 0, text),
 	}}, u.gutterWidth(gtx, 2*digits+1))
 }
 
@@ -186,21 +207,29 @@ func pad(s string, width int) string {
 	return s
 }
 
+// keyValue returns what may be shown of a value.
+func (u *UI) keyValue(cell comparedomain.KeyCell) string {
+	if u.hideValues.Value && cell.Kind != comparedomain.Absent {
+		return comparedomain.HiddenValue
+	}
+	return cell.Value
+}
+
 // keyCells draws the values of a key next to each other.
-func (u *UI) keyCells(gtx layout.Context, cells []comparedomain.KeyCell) layout.Dimensions {
+func (u *UI) keyCells(gtx layout.Context, c *comparison, row int, cells []comparedomain.KeyCell) layout.Dimensions {
 	lines := make([]line, len(cells))
 	for n, cell := range cells {
-		value := cell.Value
-		if u.hideValues.Value && cell.Kind != comparedomain.Absent {
-			value = comparedomain.HiddenValue
+		value := u.keyValue(cell)
+		lines[n] = line{
+			kind: cell.Kind, isBase: n == 0, gutter: number(cell.Line), text: value,
+			spans: cell.Spans, tokens: valueTokens(value), found: u.found(c, row, n+1, value),
 		}
-		lines[n] = line{kind: cell.Kind, isBase: n == 0, gutter: number(cell.Line), text: value, spans: cell.Spans, tokens: valueTokens(value)}
 	}
 	return u.drawRow(gtx, lines, u.numberGutter(gtx))
 }
 
 // keyTitle shows a key path, whether the key is new or removed, and a note on the right.
-func (u *UI) keyTitle(gtx layout.Context, row comparedomain.KeyRow, cols []*file, note string, noteColor color.NRGBA) layout.Dimensions {
+func (u *UI) keyTitle(gtx layout.Context, row comparedomain.KeyRow, cols []*file, note string, noteColor color.NRGBA, marks []foundMark) layout.Dimensions {
 	path := material.Label(u.theme, u.codeSize, row.Path)
 	path.Color = classColors[comparedomain.ClassKey]
 	status, statusColor := "", colBad
@@ -219,7 +248,7 @@ func (u *UI) keyTitle(gtx layout.Context, row comparedomain.KeyRow, cols []*file
 	return layout.Inset{Top: 6, Left: 10, Right: 10, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Baseline}.Layout(
 			gtx,
-			layout.Rigid(path.Layout),
+			layout.Rigid(u.foundLabel(path, marks)),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Left: 12}.Layout(gtx, u.label(status, statusColor))
 			}),
@@ -238,9 +267,9 @@ func (u *UI) keyRow(gtx layout.Context, c *comparison, i int) layout.Dimensions 
 	return layout.Flex{Axis: layout.Vertical}.Layout(
 		gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return u.keyTitle(gtx, row, c.columns(), "", colMuted)
+			return u.keyTitle(gtx, row, c.columns(), "", colMuted, u.found(c, i, 0, row.Path))
 		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, row.Cells) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.keyCells(gtx, c, i, row.Cells) }),
 	)
 }
 
@@ -270,6 +299,8 @@ func (u *UI) editor(gtx layout.Context, f *file) layout.Dimensions {
 	seen := false
 	var regions []widget.Region
 	var comments []image.Rectangle
+	var found []func()
+	column := slices.Index(f.owner.columns(), f)
 	for i, mark := range f.marks {
 		regions = f.text.Regions(f.lineStart[i], f.lineStart[i+1]-1, regions)
 		if len(regions) == 0 {
@@ -292,6 +323,10 @@ func (u *UI) editor(gtx layout.Context, f *file) layout.Dimensions {
 				fill(gtx, hot, r.Bounds.Add(image.Pt(gutter, 0)))
 			}
 		}
+		for _, m := range u.found(f.owner, i, column, f.lines[i]) {
+			at := f.text.Regions(f.lineStart[i]+m.From, f.lineStart[i]+m.To, nil)
+			found = append(found, func() { m.paint(gtx, at, image.Pt(gutter, 0)) })
+		}
 		if u.noComments.Value && f.comments != nil && f.comments[i] >= 0 {
 			for _, r := range f.text.Regions(f.lineStart[i]+f.comments[i], f.lineStart[i+1]-1, nil) {
 				comments = append(comments, r.Bounds.Add(image.Pt(gutter, 0)))
@@ -302,6 +337,9 @@ func (u *UI) editor(gtx layout.Context, f *file) layout.Dimensions {
 		u.blockCaret(gtx, f, gutter)
 	}
 	call.Add(gtx.Ops)
+	for _, paint := range found { // above the selection, below the colored text
+		paint()
+	}
 	if colored {
 		u.paintEditor(egtx, f, first, last, gutter)
 	}
