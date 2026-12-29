@@ -36,11 +36,12 @@ type mergePlace struct {
 
 // mergeVersions picks what takes part in the merge check: the base is the old text and
 // the last version on screen the new one. A new text that was not filled in yet does
-// not mean that everything is to be deleted, so the old one stands in.
+// not mean that everything is to be deleted, so the old one stands in, unless its content
+// was merged into another file.
 func (c *comparison) mergeVersions() (before, after *file) {
 	cols := c.columns()
 	after = cols[len(cols)-1]
-	if after.content == "" {
+	if after.content == "" && !c.joined.active() {
 		after = c.base
 	}
 	return c.base, after
@@ -163,7 +164,7 @@ func (u *UI) updateMerge(gtx layout.Context) {
 // goTo opens a line in the edit view.
 func (u *UI) goTo(gtx layout.Context, f *file, line int) {
 	f.owner.folded, f.shown = false, true
-	u.mode = modeEdit
+	u.setMode(modeEdit)
 	u.scrollTo(f.owner)
 	if line < 1 || line >= len(f.lineStart) {
 		return
@@ -211,13 +212,14 @@ func (u *UI) mergeView(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return style.Layout(gtx, len(u.mergeItems), func(gtx layout.Context, i int) layout.Dimensions {
-				return u.mergeEntry(gtx, u.mergeItems[i])
+				return u.mergeEntry(gtx, i)
 			})
 		}),
 	)
 }
 
-func (u *UI) mergeEntry(gtx layout.Context, item *mergeItem) layout.Dimensions {
+func (u *UI) mergeEntry(gtx layout.Context, i int) layout.Dimensions {
+	item := u.mergeItems[i]
 	if item.heading != "" {
 		return layout.Inset{Top: 12, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return bar(gtx, colPanel, func(gtx layout.Context) layout.Dimensions {
@@ -229,7 +231,7 @@ func (u *UI) mergeEntry(gtx layout.Context, item *mergeItem) layout.Dimensions {
 	if item.path != "" {
 		path := material.Label(u.theme, u.codeSize, item.path)
 		path.Font, path.Color = mono, classColors[comparedomain.ClassKey]
-		parts = append(parts, layout.Rigid(path.Layout))
+		parts = append(parts, layout.Rigid(u.foundLabel(path, u.found(nil, i, 0, item.path))))
 	}
 	if item.text != "" {
 		text := item.text
@@ -238,24 +240,30 @@ func (u *UI) mergeEntry(gtx layout.Context, item *mergeItem) layout.Dimensions {
 		}
 		parts = append(parts, layout.Rigid(u.label(text, item.color)))
 	}
-	for _, p := range item.places {
-		parts = append(parts, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.mergePlace(gtx, p) }))
+	for n, p := range item.places {
+		marks := u.found(nil, i, n+1, u.placeValue(p))
+		parts = append(parts, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.mergePlace(gtx, p, marks) }))
 	}
 	return layout.Inset{Top: 5, Bottom: 3, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, parts...)
 	})
 }
 
+// placeValue returns what may be shown of the value of a place.
+func (u *UI) placeValue(p *mergePlace) string {
+	if p.value != "" && u.hideValues.Value {
+		return comparedomain.HiddenValue
+	}
+	return p.value
+}
+
 // mergePlace shows file and line, which open the editor, next to the value.
-func (u *UI) mergePlace(gtx layout.Context, p *mergePlace) layout.Dimensions {
+func (u *UI) mergePlace(gtx layout.Context, p *mergePlace, marks []foundMark) layout.Dimensions {
 	where := p.file.owner.title() + ", " + p.file.title()
 	if p.line > 0 {
 		where += fmt.Sprintf(", line %d", p.line)
 	}
-	value := p.value
-	if value != "" && u.hideValues.Value {
-		value = comparedomain.HiddenValue
-	}
+	value := u.placeValue(p)
 	left := min(gtx.Dp(placeWidth), gtx.Constraints.Max.X/2)
 	return layout.Flex{}.Layout(
 		gtx,
@@ -273,7 +281,7 @@ func (u *UI) mergePlace(gtx layout.Context, p *mergePlace) layout.Dimensions {
 				return layout.Dimensions{}
 			}
 			return u.drawRow(gtx, []line{{
-				kind: p.kind, isBase: p.kind == comparedomain.Removed, text: value, tokens: valueTokens(value),
+				kind: p.kind, isBase: p.kind == comparedomain.Removed, text: value, tokens: valueTokens(value), found: marks,
 			}}, u.gutterWidth(gtx, 0))
 		}),
 	)

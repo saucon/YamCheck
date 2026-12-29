@@ -171,8 +171,15 @@ func eachNode(nodes []*yaml.Node, visit func(*yaml.Node)) {
 }
 
 func collectComments(docs []*yaml.Node) []string {
+	out := commentLines(docs)
+	slices.Sort(out)
+	return out
+}
+
+// commentLines returns the lines of all comments in document order.
+func commentLines(nodes []*yaml.Node) []string {
 	var out []string
-	eachNode(docs, func(n *yaml.Node) {
+	eachNode(nodes, func(n *yaml.Node) {
 		for _, block := range []string{n.HeadComment, n.LineComment, n.FootComment} {
 			for _, line := range strings.Split(block, "\n") {
 				if line = strings.TrimSpace(line); line != "" {
@@ -181,7 +188,6 @@ func collectComments(docs []*yaml.Node) []string {
 			}
 		}
 	})
-	slices.Sort(out)
 	return out
 }
 

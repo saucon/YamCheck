@@ -67,14 +67,17 @@ Prefer not to trust a download? [Build it yourself](#build-from-source).
 | **Side by side** | <kbd>Cmd</kbd> <kbd>2</kbd> | Aligned rows with the changed characters highlighted |
 | **Git diff** | <kbd>Cmd</kbd> <kbd>3</kbd> | Unified hunks of each file against the base |
 | **Keys** | <kbd>Cmd</kbd> <kbd>4</kbd> | Values per key path, ignoring order, formatting and comments |
-| **Base64** | <kbd>Cmd</kbd> <kbd>5</kbd> | Text on the left, its Base64 on the right |
-| **Merge check** | <kbd>Cmd</kbd> <kbd>6</kbd> | Whether all files load together as one configuration |
+| **Merge check** | <kbd>Cmd</kbd> <kbd>5</kbd> | Whether all files load together as one configuration |
 
 Other shortcuts:
 
 | Shortcut | Action |
 |:---:|---|
 | <kbd>Cmd</kbd> <kbd>L</kbd> | Show or hide values |
+| <kbd>Cmd</kbd> <kbd>F</kbd> | Search in the current view |
+| <kbd>Enter</kbd> / <kbd>Shift</kbd> <kbd>Enter</kbd> | Next or previous match (also <kbd>Cmd</kbd> <kbd>G</kbd> / <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>G</kbd>) |
+| <kbd>Esc</kbd> | Close the search |
+| <kbd>Cmd</kbd> <kbd>6</kbd> | Open the Base64 tool |
 | <kbd>Cmd</kbd> <kbd>=</kbd> / <kbd>Cmd</kbd> <kbd>-</kbd> | Make the YAML text larger or smaller (also **A+** and **A-**) |
 | <kbd>Cmd</kbd> <kbd>0</kbd> | Reset the text size |
 | <kbd>Cmd</kbd> <kbd>Z</kbd> | Undo in the editor, including a sort |
@@ -103,6 +106,23 @@ Other shortcuts:
 - **Hide comments** leaves comments out of *Side by side*, *Git diff* and the change counts. In
   *Edit* they only fade. Copying always includes them.
 
+### Search
+
+**Find** or <kbd>Cmd</kbd> <kbd>F</kbd> searches everything the current view lists, in all files.
+All matches are highlighted, and folded files open when a match is in them. **Match case**,
+**Whole word** and **Regex** narrow the search. Text selected in an editor becomes the query.
+
+Hidden values are never searched, so show them first with <kbd>Cmd</kbd> <kbd>L</kbd>. Hiding them
+again also clears the query. While values are hidden, only keys can be found, and nothing in *Edit*.
+
+### Merge old files into one
+
+If several files have an *Old* text, **Merge old files into one new** in *Edit* writes all of them
+into *New* of the first one. Objects with the same path are combined, and a key with the same value
+everywhere is kept once. If files define a key differently, nothing is merged and the keys are
+named. Values and comments are checked afterwards, but blank lines and spacing can change.
+<kbd>Cmd</kbd> <kbd>Z</kbd> in that text reverts it.
+
 ### Clean up
 
 - **Sort A-Z** orders object keys at every depth, ignoring case. List order is kept. The result
@@ -118,7 +138,8 @@ key may exist only once. This view predicts the result for a loader that parses 
 [viper](https://github.com/spf13/viper).
 
 Add one file per secret, **in loading order**. The last version of each file is used, or the
-base while that version is empty.
+base while that version is empty. Files merged with **Merge old files into one new** count only
+once, in the merged text.
 
 | Section | Meaning |
 |---|---|
@@ -134,7 +155,10 @@ Click a place to open that line in *Edit*.
 > one file has both a key with a dot in its name, such as `a.b:`, and the same path as nested
 > objects. What viper does then is partly random, so avoid it.
 
-### Base64
+### Base64 tool
+
+A separate tool that has nothing to do with your files. Open it with **Base64 tool** in the bottom
+bar, and click that again to go back.
 
 Paste or type any text up to 256 KiB, such as a PEM file, and copy the result: standard Base64
 with padding, on one line. The exact bytes are encoded. The line above the text says whether it
@@ -161,7 +185,8 @@ Optional. Switch on **Vim keys** in the *Edit* view. The mode is shown above the
 `y`, `d` and `p` use a register inside the app that all files share. It never touches the
 system clipboard: use Cmd+C to copy for other apps.
 
-Search, macros, `.` and `:` commands are not included. Vim keys do not apply in *Base64*.
+Search, macros, `.` and `:` commands are not included. Vim keys do not apply in the
+*Base64 tool*.
 
 </details>
 

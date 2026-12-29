@@ -81,6 +81,7 @@ func (u *UI) draw(gtx layout.Context) layout.Dimensions {
 		gtx,
 		layout.Rigid(u.toolbar),
 		layout.Rigid(u.options),
+		layout.Rigid(u.findView),
 		layout.Flexed(1, u.content),
 		layout.Rigid(u.footer),
 	)
@@ -145,15 +146,15 @@ var modeHints = [modeCount]string{
 	"Changed lines next to each other",
 	"Changed lines like in git, removed before added",
 	"Values by key, whatever their order",
-	"Text on the left becomes Base64 on the right",
 	"Merges all files into one configuration, where every key may exist only once. Click a place to edit it.",
+	"Text on the left becomes Base64 on the right. This tool is independent of your files.",
 }
 
 func (u *UI) toolbar(gtx layout.Context) layout.Dimensions {
 	return bar(gtx, colPanel, func(gtx layout.Context) layout.Dimensions {
 		var items []layout.FlexChild
-		for m := range u.modeButtons {
-			items = append(items, layout.Rigid(u.button(&u.modeButtons[m], modeNames[m], viewMode(m) == u.mode)))
+		for m := range modeBase64 { // the Base64 tool is in the footer
+			items = append(items, layout.Rigid(u.button(&u.modeButtons[m], modeNames[m], m == u.mode)))
 		}
 		items = append(items, layout.Rigid(layout.Spacer{Width: 16}.Layout))
 		if u.mode == modeSide || u.mode == modeUnified || u.mode == modeKeys {
@@ -195,6 +196,9 @@ func (u *UI) options(gtx layout.Context) layout.Dimensions {
 		}
 		if u.mode == modeEdit {
 			items = append(items, layout.Rigid(u.checkbox(&u.vimKeys, "Vim keys")))
+			if len(u.oldFiles()) > 1 {
+				items = append(items, layout.Rigid(u.button(&u.joinOld, "Merge old files into one new", false)))
+			}
 		}
 		// The other views never show comments.
 		if u.mode <= modeUnified && (u.hasComments() || u.noComments.Value) {
@@ -202,6 +206,7 @@ func (u *UI) options(gtx layout.Context) layout.Dimensions {
 		}
 		items = append(
 			items,
+			layout.Rigid(u.button(&u.find.open, "Find", u.find.shown)),
 			layout.Rigid(u.button(&u.smaller, "A-", false)),
 			layout.Rigid(u.button(&u.larger, "A+", false)),
 		)
@@ -223,6 +228,7 @@ func (u *UI) footer(gtx layout.Context) layout.Dimensions {
 		items := []layout.FlexChild{
 			layout.Rigid(u.label(u.version+"   ", colMuted)),
 			layout.Rigid(u.button(&u.checkUpdate, "Check for updates", false)),
+			layout.Rigid(u.button(&u.modeButtons[modeBase64], modeNames[modeBase64], u.mode == modeBase64)),
 			layout.Rigid(layout.Spacer{Width: 10}.Layout),
 			layout.Rigid(u.label(state, stateColor)),
 		}

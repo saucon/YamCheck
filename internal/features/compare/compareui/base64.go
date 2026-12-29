@@ -4,11 +4,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/text"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -19,6 +19,9 @@ type base64Tool struct {
 	source             string // the text that encoded was made from
 	paste, clear, copy widget.Clickable
 }
+
+// editors returns both sides, in the order of the columns.
+func (b *base64Tool) editors() []*widget.Editor { return []*widget.Editor{&b.plain, &b.encoded} }
 
 func (b *base64Tool) init() {
 	b.plain.MaxLen = maxFileBytes
@@ -59,7 +62,7 @@ func (u *UI) updateBase64(gtx layout.Context) {
 	if b.copy.Clicked(gtx) && b.source != "" {
 		u.copyText(b.encoded.Text())
 	}
-	for _, ed := range []*widget.Editor{&b.plain, &b.encoded} {
+	for _, ed := range b.editors() {
 		u.updateClipboardKeys(gtx, ed)
 		u.drainEditor(gtx, ed)
 	}
@@ -113,11 +116,7 @@ func (u *UI) base64Column(gtx layout.Context, title, state, hint string, ed *wid
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return layout.UniformInset(10).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min = gtx.Constraints.Max
-				style := material.Editor(u.theme, ed, hint)
-				style.Font, style.TextSize = mono, u.codeSize
-				style.SelectionColor, style.HintColor = colSelection, colMuted
-				ed.WrapPolicy = text.WrapGraphemes
-				return style.Layout(gtx)
+				return u.markedEditor(gtx, material.Editor(u.theme, ed, hint), slices.Index(u.base64.editors(), ed))
 			})
 		}),
 	)

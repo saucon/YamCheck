@@ -13,7 +13,7 @@ const samplePEM = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\
 func openBase64(t *testing.T, plain string) *window {
 	t.Helper()
 	w := open(t)
-	w.press("5")
+	w.press("6")
 	if plain != "" {
 		w.clip.text = plain
 		w.click("Paste", 0)
