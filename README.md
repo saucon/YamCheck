@@ -1,121 +1,153 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="YamCheck icon">
+
 # YamCheck
 
-Offline macOS app to edit, sort and compare YAML secrets, for example two versions of a
-Google Secret Manager secret. Written in Go. Texts exist only in memory.
+**Compare, edit and sort YAML secrets on your Mac, fully offline.**
 
-## Download
+[![Release](https://img.shields.io/github/v/release/saucon/YamCheck)](https://github.com/saucon/YamCheck/releases)
+![macOS 12 or later](https://img.shields.io/badge/macOS-12%2B-black?logo=apple)
+![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
 
-Get the disk image from [Releases](https://github.com/saucon/YamCheck/releases). It needs a Mac
-with Apple silicon and macOS 12 or later. Open it and drag YamCheck to Applications.
+[Install](#install) · [Quick start](#quick-start) · [Views](#views) · [Security](#security) · [Build](#build-from-source)
 
-The app is not notarized by Apple, so macOS blocks the first start. Allow it in System
-Settings, Privacy & Security, **Open Anyway**. Compare the SHA-256 checksum in the release
-notes first (`shasum -a 256 <file>`), or build the app yourself.
+</div>
 
-**Updates:** the bottom bar shows the version. **Check for updates** opens the releases page in
-your browser, because the app itself has no network access. It never updates on its own.
+---
 
-## Build and run
+YamCheck shows what changed between two versions of a YAML secret, such as one from Google
+Secret Manager, before you publish it.
 
-Needs Go 1.26 and the Xcode command line tools.
-
-```bash
-make run      # build, sign and open dist/YamCheck.app
-make dmg      # build dist/YamCheck.dmg for installing
-make verify   # show signature and entitlements of the built app
-make test     # tests with race detector
-make check    # format, vet, staticcheck, gosec
-make generate # regenerate dependency wiring
+```diff
+ database:
+   host: db.internal
+-  password: old-example
++  password: new-example
++  pool_size: 20
 ```
 
-To install, open the disk image and drag the app to Applications. The app is signed ad hoc and
-not notarized, so macOS blocks it on other Macs until it is allowed in System Settings,
-Privacy & Security. It is built for the processor type of the Mac that builds it. Always start the app bundle: the
-bare binary has no sandbox, and the footer says so in red.
+- **Offline.** macOS blocks all network access for the app.
+- **Nothing on disk.** Texts exist only in memory. There is no save function.
+- **Safe to show.** Values are hidden at every start until you reveal them.
+- **More than a diff.** Compare by key, sort A-Z, encode Base64, and check whether several
+  secrets merge into one configuration.
 
-## Use
+## Install
 
-1. Copy the current secret in the GCP console and click **Paste** under *Old*.
-2. Paste it under *New* as well (copy it again, pasting clears the clipboard), then edit.
-3. Compare, then click **Copy** under *New* and paste it into the console within 30
-   seconds. A copy works for one paste.
+You need a Mac with **Apple silicon** and **macOS 12 or later**.
 
-| View | Shortcut | Shows |
-|---|---|---|
-| Edit | Cmd+1 | All files as editable columns, differing lines marked while you type |
-| Side by side | Cmd+2 | Aligned rows with the changed characters highlighted |
-| Git diff | Cmd+3 | Unified hunks of each file against the base |
-| Keys | Cmd+4 | Values per key path, ignoring order, formatting and comments |
-| Base64 | Cmd+5 | Text on the left, its Base64 on the right |
-| Merge check | Cmd+6 | Whether all files load together as one configuration |
+1. Download the disk image from [Releases](https://github.com/saucon/YamCheck/releases).
+2. Compare its checksum with the one in the release notes: `shasum -a 256 <file>`
+3. Open it and drag **YamCheck** to **Applications**.
+4. Start the app. macOS blocks the first start, because the app is not notarized by Apple.
+5. Allow it in **System Settings → Privacy & Security → Open Anyway**.
 
-- The left side lists all files with their added and removed lines, like a pull request on
-  GitHub. Click one to go to it. **Add file** puts another file with its own Old and New
-  below the others. Names can be edited. **Fold** collapses a file.
-- With many files, use **Fold all** and click the one to work on: in *Edit* it gets all the
-  free space. Untick **File list** to use the full width.
-- *Keys* labels every key that is new or removed and shows the totals.
-- **All files in one list** in *Keys* shows the keys of all files as a single alphabetical list,
-  with the file each key belongs to. A key defined in two files appears twice.
-- **Previous change** and **Next change** go through the changes of all files.
-- **Add version** adds a column to one file. All its versions are compared with the *base*.
-- **Sort A-Z** orders object keys at every depth, ignoring case. List order is kept. The
-  result is parsed again and rejected if any value or comment differs. Blank lines and
-  spacing can change. Cmd+Z reverts it.
-- Changed words are highlighted within changed lines, in every view. In long tokens such
-  as certificates only the differing characters are marked.
-- **A-** and **A+** (Cmd+- and Cmd+=, Cmd+0 to reset) change the size of the YAML text.
-- **Hide comments** appears when a file has comments. It leaves them out of *Side by side*
-  and *Git diff*, and out of the change counts. In *Edit* they only fade, because text that
-  can be edited should not be invisible. Copying always includes comments.
-- Duplicate keys, syntax errors and texts above the 64 KiB Secret Manager limit are reported.
+Prefer not to trust a download? [Build it yourself](#build-from-source).
 
+**Updates:** the app never updates on its own. The bottom bar shows your version, and
+**Check for updates** opens the releases page in your browser.
+
+## Quick start
+
+1. **Copy** the current secret in the Google Cloud console.
+2. Click **Paste** under *Old*.
+3. Copy the secret again, because pasting clears the clipboard. Click **Paste** under *New*.
+4. **Edit** the new version, then check the changes in the other views.
+5. Click **Copy** under *New* and paste it into the console **within 30 seconds**.
+
+> [!NOTE]
+> Each copy works for **one paste**. After that, or after 30 seconds, the clipboard is cleared.
+
+## Views
+
+| View | Shortcut | What it shows |
+|---|:---:|---|
+| **Edit** | <kbd>Cmd</kbd> <kbd>1</kbd> | All files as editable columns, with differing lines marked while you type |
+| **Side by side** | <kbd>Cmd</kbd> <kbd>2</kbd> | Aligned rows with the changed characters highlighted |
+| **Git diff** | <kbd>Cmd</kbd> <kbd>3</kbd> | Unified hunks of each file against the base |
+| **Keys** | <kbd>Cmd</kbd> <kbd>4</kbd> | Values per key path, ignoring order, formatting and comments |
+| **Base64** | <kbd>Cmd</kbd> <kbd>5</kbd> | Text on the left, its Base64 on the right |
+| **Merge check** | <kbd>Cmd</kbd> <kbd>6</kbd> | Whether all files load together as one configuration |
+
+Other shortcuts:
+
+| Shortcut | Action |
+|:---:|---|
+| <kbd>Cmd</kbd> <kbd>L</kbd> | Show or hide values |
+| <kbd>Cmd</kbd> <kbd>=</kbd> / <kbd>Cmd</kbd> <kbd>-</kbd> | Make the YAML text larger or smaller (also **A+** and **A-**) |
+| <kbd>Cmd</kbd> <kbd>0</kbd> | Reset the text size |
+| <kbd>Cmd</kbd> <kbd>Z</kbd> | Undo in the editor, including a sort |
+
+## Features
+
+### Work with several files
+
+- **Add file** puts another file, with its own *Old* and *New*, below the others. You can
+  rename it.
+- **Add version** adds a column to one file. All versions are compared with the *base*.
+- **File list** on the left shows the added and removed lines per file. Click a file to go to
+  it, or untick the list to use the full width.
+- **Fold** collapses one file, **Fold all** collapses every file. Then click the one to work
+  on: in *Edit* it gets all the free space.
 - Drag the bar below a file in *Edit* to change its height.
+
+### Find what changed
+
+- **Previous change** and **Next change** step through the changes of all files.
+- Changed words are highlighted in every view. In long tokens such as certificates, only the
+  differing characters are marked.
+- *Keys* labels new and removed keys and shows the totals. **All files in one list** sorts the
+  keys of all files alphabetically and names the file of each. A key defined in two files
+  appears twice.
+- **Hide comments** leaves comments out of *Side by side*, *Git diff* and the change counts. In
+  *Edit* they only fade. Copying always includes them.
+
+### Clean up
+
+- **Sort A-Z** orders object keys at every depth, ignoring case. List order is kept. The result
+  is rejected if any value or comment differs, but blank lines and spacing can change.
+- Duplicate keys, syntax errors and texts above the 64 KiB Secret Manager limit are reported.
 - YAML is colored by role: keys, texts, numbers, constants, comments and references. While
-  values are hidden, the color does not tell their type.
+  values are hidden, the color does not reveal their type.
 
 ### Merge check
 
-Some services load several secrets and merge them strictly into one configuration: every key
-may exist only once. This view predicts the result for a loader that parses with
-[viper](https://github.com/spf13/viper). Add one file per secret, in loading order. The last
-version of each file takes part. While it is empty, the base is used instead.
+Some services load several secrets and merge them strictly into one configuration, where every
+key may exist only once. This view predicts the result for a loader that parses with
+[viper](https://github.com/spf13/viper).
 
-- **Stops the service from starting:** keys defined in several files, a value in one file and
-  an object in another, keys written twice, unreadable files. A loader stops at the
-  first problem, this view lists all of them.
-- **Loads, but check this:** data that disappears without an error, such as empty values, the
-  keys `Port` and `port` in one file, or anything after a second `---`.
-- **Missing, changed, moved, added:** the merged new texts against the merged old ones. A key
-  that moved to another secret is not reported as missing. It has its own section, depending
-  on whether its value changed as well.
-- **Merged result:** every key with its value, file and line, if the merge works.
+Add one file per secret, **in loading order**. The last version of each file is used, or the
+base while that version is empty.
+
+| Section | Meaning |
+|---|---|
+| **Stops the service from starting** | Keys defined in several files, a value in one file and an object in another, keys written twice, unreadable files. A loader stops at the first problem, this view lists all of them. |
+| **Loads, but check this** | Data that disappears without an error: empty values, `Port` and `port` in one file, or anything after a second `---`. |
+| **Missing, changed, moved, added** | The merged new texts against the merged old ones. A key that moved to another secret is listed as moved, not missing, and separately if its value changed too. |
+| **Merged result** | Every key with its value, file and line, if the merge works. |
 
 Click a place to open that line in *Edit*.
 
-The rules were compared with viper 1.21.0 on random texts. The prediction can be
-wrong if one file has both a key with a dot in its name, such as `a.b:`, and the same path
-written as nested objects. What viper does then is partly random, so avoid it.
+> [!WARNING]
+> The rules were compared with viper 1.21.0 on random texts, but the prediction can be wrong if
+> one file has both a key with a dot in its name, such as `a.b:`, and the same path as nested
+> objects. What viper does then is partly random, so avoid it.
 
 ### Base64
 
-Paste or type any text up to 256 KiB, such as a PEM file, and copy the result: standard
-Base64 with padding, on one line. The exact bytes are encoded. The line above the text says
-whether it ends with a line break, since that changes the result. Vim keys do not apply here.
-
-### Sharing your screen
-
-**Hide values** is on at every start. Values, comments and block text are replaced by dots in
-every view, while keys and red or green lines stay visible. *Edit* hides keys too. Copy still
-gives the real text. Cmd+L shows the values and hides them again: do that before you share.
-
-The window is also excluded from screen capture, but do not rely on that for meetings: macOS
-lets newer capture tools ignore it. Sharing a single tab or window instead of the whole
-screen is safe as well.
+Paste or type any text up to 256 KiB, such as a PEM file, and copy the result: standard Base64
+with padding, on one line. The exact bytes are encoded. The line above the text says whether it
+ends with a line break, since that changes the result.
 
 ### Vim keys
 
-Optional, switched on with **Vim keys** in the *Edit* view. The mode is shown above the text.
+Optional. Switch on **Vim keys** in the *Edit* view. The mode is shown above the text.
+
+<details>
+<summary><b>Show supported keys</b></summary>
+
+<br>
 
 | | Keys |
 |---|---|
@@ -127,43 +159,99 @@ Optional, switched on with **Vim keys** in the *Edit* view. The mode is shown ab
 | Other | `u`, Ctrl+R, `>> <<`, counts such as `3dd` |
 
 `y`, `d` and `p` use a register inside the app that all files share. It never touches the
-system clipboard: use Cmd+C to copy for other apps. Search, macros, `.` and `:` commands are
-not included.
+system clipboard: use Cmd+C to copy for other apps.
 
-## Protection
+Search, macros, `.` and `:` commands are not included. Vim keys do not apply in *Base64*.
+
+</details>
+
+## Security
+
+### Sharing your screen
+
+**Hide values** is on at every start. Press <kbd>Cmd</kbd> <kbd>L</kbd> to show the values, and
+again to hide them **before you share**.
+
+- Values, comments and block text become dots in every view. Keys and red or green lines stay
+  visible, except in *Edit*, which hides keys too.
+- **Copy** still gives the real text.
+- The window is also excluded from screen capture, but do not rely on that in meetings: macOS
+  lets newer capture tools ignore it.
+- Sharing a single other tab or window instead of the whole screen is safe as well.
+
+### How secrets are protected
 
 | Threat | Measure |
 |---|---|
-| Network access | App Sandbox without network entitlement, enforced by macOS |
-| Files, crash dumps | No save function, no file entitlement, core dumps off, window state not saved |
-| Reading process memory | Hardened runtime, debugger attach denied |
-| Typing or clicking by software | Key and mouse button events that carry another process id are dropped and counted in the footer |
-| Key loggers | Secure keyboard entry while the window has focus |
-| Accessibility API | The interface is drawn as pixels and exposes no text |
-| Input methods | Only Latin keyboards are allowed, like in password fields |
-| Screenshots | Window excluded from capture; content hidden while another app has focus |
-| Clipboard | Cleared after pasting here. Copies work for one paste: the text is handed over when a program reads it, then the clipboard is cleared. Unread copies expire after 30 seconds. Copies stay off other devices and are marked as concealed for clipboard managers |
+| **Network access** | App Sandbox without network entitlement, enforced by macOS |
+| **Files, crash dumps** | No save function, no file entitlement, core dumps off, window state not saved |
+| **Reading process memory** | Hardened runtime, debugger attach denied |
+| **Typing or clicking by software** | Key and mouse button events that carry another process id are dropped and counted in the footer |
+| **Key loggers** | Secure keyboard entry while the window has focus |
+| **Accessibility API** | The interface is drawn as pixels and exposes no text |
+| **Input methods** | Only Latin keyboards are allowed, like in password fields |
+| **Screenshots** | Window excluded from capture; content hidden while another app has focus |
+| **Clipboard** | Cleared after pasting here. Copies work for one paste and expire after 30 seconds. They stay off other devices and are marked as concealed for clipboard managers |
 
-Limits you should know:
+### Know the limits
 
-- If a paste comes out empty, another program read the copy first. That can be a clipboard
-  manager or something hostile. The footer reports every read, so treat the secret as leaked.
-- While a secret is on the clipboard, any program running as you can read it. That includes
-  the moment between copying in the browser and pasting here.
-- Recent macOS versions let some capture tools, including meeting apps, ignore the window
-  exclusion. Use *Hide values* while sharing and keep *Hide when unfocused* on.
-- Malware running as root, or a modified copy of the app, defeats all of this. The local
-  signature is ad hoc: it proves integrity, not origin.
-- Another program running as you can quit or kill the app, and unsaved texts are lost.
-- The input filter does not see text that an input method or dictation inserts, nor requests
-  to quit or close. The process id is set by macOS for normal senders, but do not take the
-  filter as proof against a program written to defeat it.
-- An input method that you installed and use can read the text you edit.
-- While values are hidden, *Edit* shows one dot per character, so line lengths are visible.
+> [!IMPORTANT]
+> **If a paste comes out empty, treat the secret as leaked.** Another program read the copy
+> first, perhaps a clipboard manager, perhaps something hostile. The footer reports every read.
+
+**Clipboard**
+
+- While a secret is on the clipboard, any program running as you can read it. That includes the
+  moment between copying in the browser and pasting here.
 - If a paste is refused, for example because the text is too large, the clipboard is not
   cleared, so that nothing is lost.
+
+**Screen**
+
+- Some capture tools, including meeting apps, can ignore the window exclusion on recent macOS
+  versions. Use *Hide values* while sharing and keep *Hide when unfocused* on.
+- While values are hidden, *Edit* shows one dot per character, so line lengths are visible.
+
+**Other programs**
+
+- Malware running as root, or a modified copy of the app, defeats all of this. The local
+  signature is ad hoc: it proves integrity, not origin.
 - Do not run the app from a folder that other programs or coding agents can change. Install it
   from the released disk image.
+- Another program running as you can quit or kill the app, and unsaved texts are lost.
+
+**Keyboard and input**
+
+- The input filter does not see text that an input method or dictation inserts, nor requests to
+  quit or close. macOS sets the process id for normal senders, but do not take the filter as
+  proof against a program written to defeat it.
+- An input method that you installed and use can read the text you edit.
 - Tools that remap keys by sending new events can be blocked by the input filter.
-- Fonts are embedded and cover Latin, Greek and Cyrillic. Other characters show as boxes
-  but are kept and compared correctly.
+
+**Fonts**
+
+- Embedded fonts cover Latin, Greek and Cyrillic. Other characters show as boxes but are kept
+  and compared correctly.
+
+## Build from source
+
+You need a Mac with **Go 1.26** and the **Xcode command line tools**.
+
+```bash
+git clone https://github.com/saucon/YamCheck.git
+cd YamCheck
+make run
+```
+
+| Command | What it does |
+|---|---|
+| `make run` | Build, sign and open `dist/YamCheck.app` |
+| `make dmg` | Build `dist/YamCheck.dmg` for installing |
+| `make verify` | Show signature and entitlements of the built app |
+| `make test` | Run the tests with the race detector |
+| `make check` | Format, vet, staticcheck, gosec |
+| `make generate` | Regenerate the dependency wiring |
+
+- The build targets the processor type of your Mac and is signed ad hoc, so other Macs block it
+  until it is allowed in **Privacy & Security**.
+- Always start the app bundle. The bare binary has no sandbox, and the footer says so in red.
